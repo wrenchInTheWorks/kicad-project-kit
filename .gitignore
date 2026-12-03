@@ -1,0 +1,35 @@
+# KiCad: lock files, automatic backups, caches, local view settings
+*.lck
+*-backups/
+_autosave-*
+*.bak
+*.bck
+*.kicad_pcb-bak
+*.kicad_sch-bak
+fp-info-cache
+*.kicad_prl
+~*
+
+# Exports (regenerate from the design)
+*.net
+*.dsn
+*.ses
+*.xml
+*.csv
+
+# Claude review scratch space and LaTeX build files
+.review-work/
+.build/
+
+# Skill packages built by tools/pack-skills.sh
+dist/
+
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+
+# easyeda2kicad virtual environment (made on first use)
+tools/.venv/

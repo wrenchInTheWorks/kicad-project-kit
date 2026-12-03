@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "project") (type "KiCad") (uri "${KIPRJMOD}/libraries/project/project.pretty") (options "") (descr "Project footprints: imported, restyled or drawn for this board"))
+)

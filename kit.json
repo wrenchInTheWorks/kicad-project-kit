@@ -1,0 +1,37 @@
+{
+  "kit": "kicad-project-kit",
+  "version": "0.2",
+  "repo": "https://github.com/wrenchInTheWorks/kicad-project-kit",
+  "about": "Read by the kicad-project-setup skill. The kit is a KiCAD project template: KiCAD copies it (minus meta/, .git, *-backups and anything .gitignore lists) and renames the kicad-project-kit.* files; the setup skill renames the rest and fills in the {{...}} values.",
+  "rename": {
+    "kicad_project": {
+      "generic": "kicad-project-kit",
+      "becomes": "the project's file name, chosen in KiCAD's new-project dialog",
+      "by": "KiCAD, when it makes the project from the template; setup then fixes meta.filename inside the .kicad_pro"
+    },
+    "library": {
+      "generic": "project",
+      "becomes": "the KiCAD project name with anything but letters, digits, '.', '_' and '-' turned into '_' (the JLCPCB importer's rule, e.g. 'IDoor PCB' -> 'IDoor_PCB')",
+      "by": "setup_project.py new",
+      "where": ["libraries/project/ (folder)", "libraries/project/project.pretty", "libraries/project/project.kicad_sym",
+                "the nickname and ${KIPRJMOD} paths in fp-lib-table and sym-lib-table",
+                "'project:' prefixes in symbol lib_ids, the symbol cache and Footprint fields",
+                "${KIPRJMOD}/libraries/project/ paths inside footprints and the board",
+                "general.lib_prefix in jlcpcb_importer.json"]
+    }
+  },
+  "placeholders": {
+    "CLAUDE.md": ["PROJECT_NAME", "PROJECT_CODE", "AUTHOR", "KICAD_PROJECT", "LIB_NAME", "LIB_PATH", "KIT_VERSION"],
+    "docs/project-summary.tex": ["PROJECT_NAME", "PROJECT_CODE", "AUTHOR", "ONE_PARAGRAPH_PURPOSE", "PURPOSE", "HOW_IT_WORKS",
+                                 "POWER", "ENVIRONMENT", "INTERFACES", "ASSEMBLY", "CONSTRAINTS", "COMPROMISES"],
+    "README.md": ["written from skills/kicad-project-setup/templates/README.md"]
+  },
+  "adopt": {
+    "about": "What setup_project.py adopt brings into an existing project. 'copy' items belong to the kit and are updated when they differ; 'copy_if_missing' items are the project's once they exist.",
+    "copy": ["kit.json", "tools/install-skills.sh", "tools/pack-skills.sh", "tools/texmf", "skills",
+             "docs/latexmkrc", "docs/reviews/latexmkrc"],
+    "copy_if_missing": ["docs/project-summary.tex", "docs/reviews/.gitkeep"]
+  },
+  "after_setup": ["bash tools/install-skills.sh (Claude Code)", "git: first commit, with the user's go-ahead",
+                  "optional private GitHub repo, pushed only on the user's yes"]
+}

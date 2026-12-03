@@ -1,0 +1,54 @@
+%% ===================================================================
+%%  pascoe-review.sty  ·  schematic review components for pascoe.cls
+%%  Load after \documentclass{pascoe}.
+%%
+%%  \finding{ID}{critical|major|minor|note}{Certainty}{Location}
+%%          {Issue}{Checked against}{Recommendation}
+%%  \stat{number}{label}          large figure for the summary row
+%%  \mono{...}                    breakable mono for long names
+%%  ptablelong{colspec}           ptable that can break across pages
+%%                                (p{}/l/r/c columns, no X)
+%% ===================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{pascoe-review}[2026/12/03 v0.1 Schematic review components for pascoe.cls]
+\@ifclassloaded{pascoe}{}{\PackageError{pascoe-review}{Load pascoe.cls first}{}}
+
+%% Severity badges, in the same family as the class's status badges:
+%% filled red = Critical, red outline = Major, grey outline = Minor, rule = Note
+\tikzset{
+  pc badge/critical/.style={draw=pcred, fill=pcred, text=white},
+  pc badge/major/.style={draw=pcred, text=pcred},
+  pc badge/minor/.style={draw=pcmid, text=pcink},
+  pc badge/note/.style={draw=pcrule, text=pcmid},
+}
+\def\pc@bl@critical{CRITICAL} \def\pc@bl@major{MAJOR}
+\def\pc@bl@minor{MINOR}       \def\pc@bl@note{NOTE}
+
+%% Long names that must be able to break (footprint and library names)
+\newcommand\mono[1]{{\ttfamily\fontsize{8.3}{10}\selectfont #1}}
+
+%% One finding. Kept on one page.
+\newcommand\finding[7]{%
+  \par\addvspace{2.2mm}\noindent
+  \begin{minipage}{\linewidth}\RaggedRight\color{pcink}%
+    {\color{pcrule}\hrule height 0.5pt}\vspace{1.8mm}%
+    {\ttfamily\fontsize{9.5}{11}\selectfont\color{pcred}#1}\hspace{2.6mm}\badge{#2}\hspace{2.6mm}\pclabel{#3}%
+    \hfill{\pccond\fontsize{8.5}{10}\selectfont\color{pcmid}#4}\par\vspace{1.4mm}%
+    {\fontsize{9.5}{13.5}\selectfont #5\par}\vspace{1.2mm}%
+    {\fontsize{8}{11}\selectfont\color{pcmid}\pclabel{Checked against}\hspace{2mm}#6\par}\vspace{0.8mm}%
+    {\fontsize{9}{12.5}\selectfont\pclabel{Recommendation}\hspace{2mm}#7\par}%
+  \end{minipage}\par}
+
+%% Summary figures
+\newcommand\stat[2]{\begin{tabular}[b]{@{}l@{}}%
+  {\pccond\bfseries\fontsize{26}{26}\selectfont #1}\\[0.8mm]\pclabel{#2}\end{tabular}}
+
+%% Breakable table in ptable style
+\RequirePackage{longtable}
+\newenvironment{ptablelong}[1]
+  {\par\vspace{1mm}\fontsize{9}{12}\selectfont
+   \setlength\tabcolsep{1.8mm}\renewcommand\arraystretch{1}%
+   \setlength\LTpre{0pt}\setlength\LTpost{1mm}%
+   \longtable{@{}#1@{}}}
+  {\endlongtable}
+\endinput

@@ -1,0 +1,54 @@
+% Project summary: the design intent every review is checked against.
+% The project setup skill writes this with the designer, from conversation
+% or existing documents. Build with:  latexmk project-summary.tex
+\documentclass{pascoe}
+
+\project{{{PROJECT_NAME}}}
+\doctype{Project summary}
+\docnumber{{{PROJECT_CODE}}-SUM-001}
+\revision{A}
+\docstatus{draft}
+\author{{{AUTHOR}}}
+
+\title{{{PROJECT_NAME}}}
+\subtitle{Project summary}
+\lede{{{ONE_PARAGRAPH_PURPOSE}}}
+
+\begin{document}
+\maketitle
+
+\section{Purpose}
+% What the board is for, who uses it, and what "working" means.
+{{PURPOSE}}
+
+\section{How it works}
+% The main blocks and signal flow, in plain words. Name the parts that matter.
+{{HOW_IT_WORKS}}
+
+\section{Power}
+% Source, nominal voltage and the full range including transients
+% (adaptor tolerance, load dump, battery sag), expected current.
+{{POWER}}
+
+\section{Environment}
+% Where it lives: temperature range, moisture, vibration, enclosure, who installs it.
+{{ENVIRONMENT}}
+
+\section{Interfaces and standards}
+% Connectors, buses, radios, protocols, and any standard the design must meet.
+{{INTERFACES}}
+
+\section{Assembly, volume and cost basis}
+% Assembly house, how many boards, which parts are fitted by hand,
+% and the quantity cost comparisons should assume.
+{{ASSEMBLY}}
+
+\section{Constraints}
+% Size, cost targets, deadlines, parts that must or must not be used.
+{{CONSTRAINTS}}
+
+\section{Known compromises}
+% Deliberate decisions a reviewer shouldn't flag, and why they were made.
+{{COMPROMISES}}
+
+\end{document}

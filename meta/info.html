@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta http-equiv="CONTENT-TYPE" content="text/html; charset=utf-8" />
+    <title>kicad-project-kit</title>
+  </head>
+  <body>
+    <h2><font color="#8C2E2E">kicad-project-kit</font></h2>
+    <p>
+      A blank KiCad 10 project set up for working with Claude: symbol field rules, a project
+      library, JLCPCB-ready BOM columns, LaTeX document styling, and two Claude skills,
+      one to set the project up and one to review the schematic.
+    </p>
+
+    <h3>After you create the project</h3>
+    <ol>
+      <li>Close KiCad (setup renames library files and edits the project).</li>
+      <li>Open the new project folder in Claude (Claude Code, or the Claude app with the folder connected).</li>
+      <li>Ask Claude to <b>set up this KiCad project</b>. The <i>kicad-project-setup</i> skill names the
+        project library after the project, fills in CLAUDE.md, interviews you to write the project
+        summary, and starts git (a private GitHub repo only if you say yes).</li>
+      <li>Claude Code: run <tt>bash tools/install-skills.sh</tt> once so it finds the skills.</li>
+    </ol>
+
+    <h3>What's inside</h3>
+    <ul>
+      <li><b>CLAUDE.md</b>: project rules for Claude: symbol fields by part type, paths, report style.</li>
+      <li><b>Field name templates and BOM columns</b> preset: Manufacturer, MPN, Supplier, SPN, LCSC
+        (read by the Fabrication Toolkit plugin), plus Tolerance, Voltage, Current, Power and more.</li>
+      <li><b>libraries/project/</b>: the project's own footprints, symbols and 3D models
+        (renamed to the project's name at setup; the JLCPCB importer is pointed at it).</li>
+      <li><b>docs/</b>: project summary template and the reviews folder.</li>
+      <li><b>skills/</b>: kicad-project-setup and kicad-schematic-review, with their scripts.</li>
+      <li><b>tools/texmf</b>: the pascoe LaTeX class, review layer and IBM Plex fonts.</li>
+    </ul>
+
+    <h3>Needs</h3>
+    <ul>
+      <li>KiCad 10, Python 3 and git</li>
+      <li>A TeX install with XeLaTeX and latexmk (MacTeX) for the summary and review PDFs</li>
+      <li>Optional: Fabrication Toolkit and JLCPCB importer plugins</li>
+    </ul>
+
+    <p><font color="#706B68">M. Pascoe. Fonts: IBM Plex, SIL Open Font License.</font></p>
+  </body>
+</html>
