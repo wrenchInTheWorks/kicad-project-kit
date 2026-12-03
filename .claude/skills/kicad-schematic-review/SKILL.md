@@ -50,7 +50,7 @@ Things that trip this setup up:
 - **Git identity.** The project shell has none. Read the Mac's (`git config --global user.name` / `user.email`) and pass it to each commit with `git -c user.name=... -c user.email=... commit`.
 - **Subagents** can't reach the device. Before Stage 5, copy the evidence files to the cloud with `device_stage_files` and give the subagents the staged paths.
 
-In Claude Code running on the Mac, the local shell does both jobs and none of this split applies.
+In Claude Code (macOS, Windows or Linux), the local shell does both jobs and none of this split applies: read "on the Mac" below as "in the local shell", and use that system's paths. CLAUDE.md gives `kicad-cli` for macOS and Windows; KiCAD's settings folder is `%APPDATA%\kicad\10.0` on Windows and the stock libraries are under `C:\Program Files\KiCad\10.0\share\kicad\`. On Windows the virtual environment's tools are in `tools\.venv\Scripts\`.
 
 ## Preflight
 
@@ -273,7 +273,7 @@ For each recommendation give what, why, the expected effect (cost, reliability, 
 
 **Write `parts.json` beside the report,** with one record per unique part: identity, the supplier data from Stage 1, stock status and its source, JLCPCB classification, price, and lookup date. The next re-run reuses it.
 
-**Build it in the user's document style.** The report uses the M. Pascoe document system: `\documentclass{pascoe}` plus the review layer `\usepackage{pascoe-review}`. Both, and the IBM Plex fonts, ship in the project's `tools/texmf`. The `latexmkrc` in `docs/reviews/` points TeX there, so the report builds the same on any machine with TeX, whatever is installed globally.
+**Build it in the project's document style.** CLAUDE.md's Report section names the document class and the review package. The kit's default is the M. Pascoe document system: `\documentclass{pascoe}` plus the review layer `\usepackage{pascoe-review}`. Whichever it is, the class, package and fonts live in the project's `tools/texmf`, and the style provides the components listed below (the kit README lists them for anyone writing their own). The `latexmkrc` in `docs/reviews/` points TeX there, so the report builds the same on any machine with TeX, whatever is installed globally.
 - **Title block,** from CLAUDE.md: `\project`, `\doctype{Schematic review}`, `\docnumber` (one number per review, e.g. `IDOOR-REV-001`), `\revision{A}`, `\docstatus{released}`, `\author{Claude for M. Pascoe}`, `\docdate` (ISO).
 - **Title:** `\title{Schematic review}`, with `\subtitle` set to the verdict in a few words (e.g. "Not ready to order"). `\lede` gives the verdict in a short paragraph naming the finding IDs that drive it.
 - **Use the class's own components** rather than inventing new ones:

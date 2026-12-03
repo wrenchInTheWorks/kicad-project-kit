@@ -22,7 +22,7 @@ Every command prints its plan and changes nothing unless --write is given.
   kit-lint --root KIT
       Checks the kit itself before it's committed or used as a KiCAD template.
 """
-import argparse, json, os, re, shutil, struct, subprocess
+import argparse, filecmp, json, os, re, shutil, struct, subprocess
 
 PH = re.compile(r'\{\{([A-Z_]+)\}\}')
 GENERIC_LIB = 'project'
@@ -468,6 +468,15 @@ def cmd_config(a):
 
 
 # ------------------------------------------------------------------ kit-lint
+def same_tree(a, b, skip=('__pycache__', '.DS_Store')):
+    c = filecmp.dircmp(a, b, ignore=list(skip))
+    if c.left_only or c.right_only or c.funny_files:
+        return False
+    if filecmp.cmpfiles(a, b, c.common_files, shallow=False)[1:] != ([], []):
+        return False
+    return all(same_tree(os.path.join(a, d), os.path.join(b, d), skip) for d in c.common_dirs)
+
+
 def cmd_kit_lint(a):
     kit = os.path.abspath(a.root)
     plan = Plan(a.write)
@@ -505,8 +514,7 @@ def cmd_kit_lint(a):
             bad.append(f'skills/{s} has no SKILL.md')
         inst = os.path.join(kit, '.claude', 'skills', s)
         if os.path.isdir(inst):
-            r = subprocess.run(['diff', '-rq', '-x', '__pycache__', '-x', '.DS_Store', sd, inst], capture_output=True, text=True)
-            if r.stdout.strip():
+            if not same_tree(sd, inst):
                 plan.add('note', f'.claude/skills/{s} differs from skills/{s}: run tools/install-skills.sh')
         else:
             plan.add('note', f'.claude/skills/{s} not installed: run tools/install-skills.sh')

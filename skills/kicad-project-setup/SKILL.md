@@ -23,14 +23,14 @@ The project summary is the part that matters most. Every review checks the board
 Same split as the review skill:
 - **Project shell** (the device shell, a Linux VM with the folder mounted): Python, git, `pdftoppm`; it can reach GitHub but has no KiCAD, no GitHub sign-in and no TeX fonts. Run `setup_project.py` and git here.
 - **The Mac** (`applescript_execute`: `do shell script "..." without altering line endings`): `kicad-cli`, `latexmk`, `gh`, and the user's git identity.
-- In Claude Code on the Mac, one local shell does both.
+- In Claude Code (macOS, Windows or Linux), one local shell does both: read "on the Mac" below as "in the local shell". On Windows, Python is usually `py` and Git for Windows provides `bash` for `tools/install-skills.sh`.
 
 ## Ground rules
 - **KiCAD closed.** Setup renames library files and edits files KiCAD holds open. Check for `~*.lck` files beside the `.kicad_pro`; if any exist, ask the user to close KiCAD and wait.
 - **Only the project's own files.** The only library renamed or created is the project's. Never edit KiCAD's stock libraries or the user's personal ones.
 - **Nothing the designer wrote is lost silently.** An existing CLAUDE.md, README or summary is read first and its content carried over; say what moved where.
 - **No commit and no push without a yes.** Ask before the first commit, and again before creating or pushing to a GitHub repo.
-- **No writing into `.claude/`** with remote file tools (they refuse it). The user runs `tools/install-skills.sh`; in Claude Code on the Mac, run it yourself.
+- **No writing into `.claude/`** with remote file tools (they refuse it). The user runs `tools/install-skills.sh`; in Claude Code, run it yourself.
 
 ## Step 1: Which case is this?
 Run `setup_project.py inspect --root <project root>`. The project root is the folder that holds (or will hold) `CLAUDE.md`, `docs/` and `.git`; the KiCAD files can be in a subfolder of it. `mode` says which case applies:
@@ -113,7 +113,7 @@ Offer "draft it with gaps marked" as a way out of any round. Mark anything unkno
 **Write for a reviewer**: specific numbers over adjectives ("5 V ±5% from a plug pack, 300 mA peak" beats "USB powered"), and the reasons behind decisions. If the summary says the board is automotive (or the user does), turn the Grade field on: `setup_project.py config --root <root> --grade on --write`.
 
 ## Step 4: Skills for Claude Code
-If `.claude/skills/` is missing or out of date (`kit-lint` reports it for the kit; for a project, compare with `skills/`), ask the user to run `bash tools/install-skills.sh` in the project, so the first commit includes it. In Claude Code on the Mac, run it yourself.
+If `.claude/skills/` is missing or out of date (`kit-lint` reports it for the kit; for a project, compare with `skills/`), ask the user to run `bash tools/install-skills.sh` in the project, so the first commit includes it. In Claude Code, run it yourself.
 
 ## Step 5: Git and GitHub
 1. **Repo.** A project made from the template isn't a repo yet (KiCAD doesn't copy `.git`): `git init -b main`. An adopted project usually is one already; the project root should be its top level.

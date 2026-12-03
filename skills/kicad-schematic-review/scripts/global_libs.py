@@ -1,8 +1,9 @@
-"""List every library nickname KiCAD knows outside the project (runs on the Mac).
+"""List every library nickname KiCAD knows outside the project (runs where KiCAD is installed).
 
-Usage: python3 global_libs.py <out.txt> [--kind sym|fp]
+Usage: python3 global_libs.py <out.txt> [--kind sym|fp] [--settings DIR]
 
-Reads the user's global table (~/Library/Preferences/kicad/10.0/<kind>-lib-table) and follows nested
+Reads the user's global table (<kind>-lib-table in KiCAD's settings folder: macOS
+~/Library/Preferences/kicad/10.0, Windows %APPDATA%\kicad\10.0, Linux ~/.config/kicad/10.0) and follows nested
 tables: KiCAD 10's global table holds a single "Table" entry pointing at the stock table inside the
 app bundle, so the stock libraries (Device, power, ...) only appear one level down.
 fields.py uses the list to refuse touching anything outside the project's scope.
@@ -23,7 +24,16 @@ def names(path, seen):
             out += names(uri, seen)
     return out
 
-root = os.path.expanduser(f'~/Library/Preferences/kicad/10.0/{kind}-lib-table')
+def settings_dir():
+    if '--settings' in sys.argv:
+        return sys.argv[sys.argv.index('--settings') + 1]
+    if sys.platform == 'darwin':
+        return '~/Library/Preferences/kicad/10.0'
+    if os.name == 'nt':
+        return os.path.join(os.environ.get('APPDATA', ''), 'kicad', '10.0')
+    return os.path.join(os.environ.get('XDG_CONFIG_HOME', '~/.config'), 'kicad', '10.0')
+
+root = os.path.expanduser(os.path.join(settings_dir(), f'{kind}-lib-table'))
 found = sorted(set(names(root, set())))
 if not found:
     sys.exit(f'no libraries found from {root}')

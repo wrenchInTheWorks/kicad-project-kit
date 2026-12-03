@@ -18,7 +18,7 @@ Made from kicad-project-kit v{{KIT_VERSION}}. The `kicad-project-setup` skill fi
   - 3D models: `{{LIB_PATH}}/3dmodels/`, referenced as `${KIPRJMOD}/libraries/{{LIB_NAME}}/3dmodels/<name>.step`
 - LaTeX tree (pascoe class, review layer, IBM Plex): `tools/texmf`
 - Review scripts: `skills/kicad-schematic-review/scripts/` (installed copy in `.claude/skills/`)
-- kicad-cli: `/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli`
+- kicad-cli: macOS `/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli`; Windows `C:\Program Files\KiCad\10.0\bin\kicad-cli.exe`
 
 ## Symbol fields
 Every BOM part carries the standard fields, in this order:
@@ -200,6 +200,6 @@ The review scripts read this block. Keep it in step with the text above.
 - None defined yet.
 
 ## Report
-- LaTeX: `\documentclass{pascoe}` plus `\usepackage{pascoe-review}`, both from `tools/texmf`. Build with `latexmk` inside `docs/` or `docs/reviews/`: the `latexmkrc` there selects XeLaTeX, keeps aux files in `.build/` and points TeX at `tools/texmf`.
+- LaTeX: `\documentclass{pascoe}` plus `\usepackage{pascoe-review}`, both from `tools/texmf` (to use your own style, see the README: change these names and the title block below). Build with `latexmk` inside `docs/` or `docs/reviews/`: the `latexmkrc` there selects XeLaTeX, keeps aux files in `.build/` and points TeX at `tools/texmf`.
 - Title block: `\project{{{PROJECT_NAME}}}`, `\doctype{Schematic review}`, `\docnumber{{{PROJECT_CODE}}-REV-NNN}` (one number per review), `\revision{A}`, `\docstatus{released}`, `\author{Claude for {{AUTHOR}}}`.
 - Naming: `docs/reviews/YYYY-MM-DD_schematic-review.tex`
