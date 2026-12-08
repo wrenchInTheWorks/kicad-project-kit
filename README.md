@@ -2,6 +2,23 @@
 
 A KiCAD 10 project template that comes with everything Claude needs to set up and review a board: field rules, a project library, JLCPCB-ready BOM columns, a document style, and two Claude skills. It works on macOS and Windows.
 
+## Repo layout
+One repo per project, holding everything: the board, firmware, artwork, mechanical parts and their documents. Each aspect gets a folder at the top, made as it's needed. A project made from the kit looks like this:
+
+```
+my-board/
+├── PCB/                       the KiCAD project, its library tables, libraries/ and importer settings
+├── docs/
+│   ├── project-summary.tex    design intent (the PDF builds beside it)
+│   └── PCB/reviews/           review PDFs, one per review
+│       └── latex/             their LaTeX sources, figures and parts.json
+├── firmware/, design/, ...    other aspects, as they come
+├── tools/, skills/            the kit's tools and Claude skills
+└── CLAUDE.md, README.md
+```
+
+The kit itself keeps its KiCAD files at the top, because KiCAD opens a project made from a template at the top of its folder. The setup skill moves them into `PCB/`.
+
 ## What's inside
 
 ```
@@ -16,7 +33,7 @@ kicad-project-kit/
 ├── docs/
 │   ├── project-summary.tex    design intent; written with the designer at setup
 │   ├── latexmkrc              XeLaTeX, .build/ aux folder, TeX pointed at tools/texmf
-│   └── reviews/               review reports (with their own latexmkrc)
+│   └── PCB/reviews/           review PDFs; latex/ holds their sources (with its own latexmkrc)
 ├── skills/                    the Claude skills (the source: edit here)
 │   ├── kicad-project-setup/   finishes a new project, adopts an existing one, writes the summary
 │   └── kicad-schematic-review/   reviews the schematic and writes the report
@@ -48,6 +65,7 @@ When KiCAD makes a project from a template it copies everything except `meta/`, 
 1. In KiCAD: File > New Project from Template, choose kicad-project-kit, name the project.
 2. Close KiCAD.
 3. Open the new folder with Claude and ask it to set up the project. The `kicad-project-setup` skill:
+   - moves the KiCAD project into `PCB/`: open it from there afterwards
    - renames the `project` library to the project's name (the JLCPCB importer's naming rule) and points the importer at it
    - fills in `CLAUDE.md` and writes the project README
    - interviews you for the project summary and builds its PDF
@@ -61,7 +79,10 @@ Ask Claude to set up the project. With no `kit.json` in the folder, the setup sk
 - the field name templates and BOM columns, merged into your `.kicad_pro`
 - a project library, if you don't already have one in the `libraries/X/X.pretty` layout
 
-It writes `CLAUDE.md` (carrying over any project rules you already had) and then the project summary. It checks the netlist and ERC are unchanged afterwards. Run it again later on a kit project to update its tools and skills.
+It writes `CLAUDE.md` (carrying over any project rules you already had) and then the project summary. It checks the netlist and ERC are unchanged afterwards. It offers to move a KiCAD project that sits at the top of the repo into `PCB/`. Run it again later on a kit project to update its tools and skills.
+
+## Move an older kit project to this layout
+Projects made with kit v0.2 or earlier keep their KiCAD files at the top and reviews in `docs/reviews/`. Ask Claude to update the project's kit tools: the setup skill runs `setup_project.py relayout`, which moves the KiCAD project into `PCB/` and splits the reviews into PDFs and `latex/` sources, then updates the kit files and the paths in `CLAUDE.md` and the README. Close KiCAD first, and open the project from `PCB/` afterwards.
 
 ## Claude skills
 The skills live in `skills/`. That's the copy to edit, and the one Claude edits: its remote file tools can't write into `.claude/`.
@@ -103,7 +124,7 @@ On Windows, TeX Live is the one to use: the kit's `latexmkrc` points TeX at `too
 Optional: the Fabrication Toolkit plugin (JLCPCB production files) and the JLCPCB importer plugin, both from KiCAD's Plugin and Content Manager.
 
 ## Building documents
-Run `latexmk <file>.tex` inside `docs/` or `docs/reviews/`, on either system. The local `latexmkrc` selects XeLaTeX, keeps aux files in `.build/` and uses the class and fonts in `tools/texmf`, so nothing else needs installing.
+Run `latexmk <file>.tex` inside `docs/` (the summary) or `docs/PCB/reviews/latex/` (reviews), on either system. The local `latexmkrc` selects XeLaTeX, keeps aux files in `.build/` and uses the class and fonts in `tools/texmf`, so nothing else needs installing. In `latex/` it writes the PDF one level up, so the reviews folder lists just the reports.
 
 ## Using your own document style
 The project summary and every review report are LaTeX documents built from what's in `tools/texmf`. The kit ships one style (`pascoe.cls`, its review package `pascoe-review.sty`, and IBM Plex fonts). You can swap in your own.

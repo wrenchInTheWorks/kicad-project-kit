@@ -1,7 +1,11 @@
 # Build with XeLaTeX, aux files in .build/, and use the kit's copy of the
-# pascoe class, review layer and IBM Plex fonts (tools/texmf), so documents
-# compile the same on any machine with a TeX install.
-use Cwd 'abs_path';
+# pascoe class, review layer and IBM Plex fonts (tools/texmf, found by
+# looking up from here), so documents compile the same on any machine with
+# a TeX install.
+use Cwd 'getcwd';
+use File::Basename 'dirname';
 $pdf_mode = 5;
 $aux_dir = '.build';
-$ENV{'TEXMFHOME'} = abs_path('../tools/texmf');
+my $top = getcwd();
+$top = dirname($top) until -d "$top/tools/texmf" or $top eq dirname($top);
+$ENV{'TEXMFHOME'} = "$top/tools/texmf";

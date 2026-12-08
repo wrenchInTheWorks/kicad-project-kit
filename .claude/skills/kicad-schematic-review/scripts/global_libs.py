@@ -3,7 +3,7 @@
 Usage: python3 global_libs.py <out.txt> [--kind sym|fp] [--settings DIR]
 
 Reads the user's global table (<kind>-lib-table in KiCAD's settings folder: macOS
-~/Library/Preferences/kicad/10.0, Windows %APPDATA%\kicad\10.0, Linux ~/.config/kicad/10.0) and follows nested
+~/Library/Preferences/kicad/10.0, Windows %APPDATA%/kicad/10.0, Linux ~/.config/kicad/10.0) and follows nested
 tables: KiCAD 10's global table holds a single "Table" entry pointing at the stock table inside the
 app bundle, so the stock libraries (Device, power, ...) only appear one level down.
 fields.py uses the list to refuse touching anything outside the project's scope.

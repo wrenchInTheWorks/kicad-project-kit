@@ -6,9 +6,15 @@ Every command prints its plan and changes nothing unless --write is given.
   inspect  --root DIR
       What's there: KiCAD projects, kit state, project library, placeholders left, git, lock files.
   new      --root DIR --name NAME --code CODE --author AUTHOR [--lib LIB]
-      Finish a project KiCAD made from the kit template: rename the generic 'project' library to LIB,
-      fix the .kicad_pro, point the JLCPCB importer at LIB, fill CLAUDE.md and the summary's title block,
-      and replace the kit README with the project's.
+      Finish a project KiCAD made from the kit template: move the KiCAD project into PCB/, rename the
+      generic 'project' library to LIB, fix the .kicad_pro, point the JLCPCB importer at LIB, fill CLAUDE.md
+      and the summary's title block, and replace the kit README with the project's.
+  relayout --root DIR
+      Move a project onto the kit's repo layout. A KiCAD project at the top goes into PCB/ (with its library
+      tables, libraries, importer settings, backups and exports named after it), and docs/reviews/ splits
+      into docs/PCB/reviews/ (the PDFs) and docs/PCB/reviews/latex/ (sources, figures, parts.json). Lists the
+      lines in CLAUDE.md and README.md that still name old paths. Run adopt afterwards for the kit's
+      latexmkrc in the new folders.
   adopt    --root DIR --kit KIT --name NAME --code CODE --author AUTHOR [--kicad-dir REL] [--lib LIB]
            [--replace-claude-md]
       Bring an existing KiCAD project onto the kit, or update an older kit project's tools: copy the kit's
@@ -26,6 +32,14 @@ import argparse, filecmp, json, os, re, shutil, struct, subprocess
 
 PH = re.compile(r'\{\{([A-Z_]+)\}\}')
 GENERIC_LIB = 'project'
+# The kit's repo layout: one repo per project, a folder per aspect at the top. KiCAD opens a project made
+# from a template at the top of its folder, so the template keeps its KiCAD files there and setup moves them.
+PCB_DIR = 'PCB'
+REVIEWS = 'docs/PCB/reviews'          # the review PDFs
+REVIEW_SRC = REVIEWS + '/latex'       # their LaTeX sources, figures and parts.json
+OLD_REVIEWS = 'docs/reviews'          # kit v0.2 and earlier
+KICAD_SIDE = {'fp-lib-table', 'sym-lib-table', 'jlcpcb_importer.json', 'libraries', 'fp-info-cache', 'production'}
+KICAD_EXT = ('.kicad_pro', '.kicad_sch', '.kicad_pcb', '.kicad_prl', '.kicad_dru', '.kicad_wks')
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WALK_SKIP = {'.git', '.review-work', '.build', 'tools', 'skills', 'dist', 'node_modules', '__pycache__', 'meta', '.claude'}
 LIBTAB = re.compile(r'\(lib\s*\(name\s+"([^"]+)"\)\s*\(type\s+"([^"]+)"\)\s*\(uri\s+"([^"]+)"\)')
@@ -146,6 +160,78 @@ def kit_layout_lib(kdir):
     return None
 
 
+def lock_files(d):
+    return sorted(f for f in os.listdir(d) if f.startswith('~') and f.endswith('.lck')) if os.path.isdir(d) else []
+
+
+def kicad_side(root, stem):
+    """Top-level entries that belong with the KiCAD project: its files, library tables, libraries, importer
+    settings, backups, autosaves and exports named after it (STEP, zip...)."""
+    return [f for f in sorted(os.listdir(root))
+            if f in KICAD_SIDE or f.endswith(KICAD_EXT) or f.startswith(stem + '.') or f == stem + '-backups'
+            or f.startswith('_autosave-')]
+
+
+def move(plan, root, src, dst):
+    """A plain rename: git pairs the delete and add into a rename when the move is committed."""
+    s, d = os.path.join(root, src), os.path.join(root, dst)
+    if os.path.exists(d):
+        raise SystemExit(f'{dst} already exists; sort that out first')
+    plan.add('move', f'{src} -> {dst}')
+    if plan.write:
+        os.makedirs(os.path.dirname(d), exist_ok=True)
+        os.rename(s, d)
+
+
+def move_kicad(plan, root, stem):
+    if lock_files(root):
+        raise SystemExit(f'KiCAD lock files {lock_files(root)}: close KiCAD first')
+    for f in kicad_side(root, stem):
+        move(plan, root, f, os.path.join(PCB_DIR, f))
+
+
+def move_reviews(plan, root):
+    """docs/reviews/ -> PDFs in docs/PCB/reviews/, everything else (sources, figures, parts.json, the old
+    latexmkrc, the .build/ aux folder) in docs/PCB/reviews/latex/."""
+    old = os.path.join(root, OLD_REVIEWS)
+    if not os.path.isdir(old):
+        return
+    for f in sorted(os.listdir(old)):
+        if f == '.DS_Store':
+            continue
+        if f == '.gitkeep' and os.path.exists(os.path.join(root, REVIEWS, f)):
+            plan.add('remove', f'{OLD_REVIEWS}/.gitkeep ({REVIEWS}/ has one)')
+            if plan.write:
+                os.remove(os.path.join(old, f))
+            continue
+        dst = REVIEWS if f.lower().endswith('.pdf') or f == '.gitkeep' else REVIEW_SRC
+        move(plan, root, os.path.join(OLD_REVIEWS, f), os.path.join(dst, f))
+    plan.add('remove', f'{OLD_REVIEWS}/ (empty)')
+    if plan.write:
+        if os.path.exists(os.path.join(old, '.DS_Store')):
+            os.remove(os.path.join(old, '.DS_Store'))
+        os.rmdir(old)
+
+
+def stale_paths(plan, root, stem):
+    """Lines in CLAUDE.md and README.md that still name a path from before the move."""
+    pats = [(re.compile(r'(?<![\w/-])docs/reviews\b'), f'{REVIEWS}/, sources in {REVIEW_SRC}/'),
+            (re.compile(r'(?<![\w/-])' + re.escape(stem) + r'\.kicad_(pro|sch|pcb)'), f'{PCB_DIR}/{stem}.kicad_*'),
+            (re.compile(r'(?<![\w/{}$-])libraries/[\w.-]+/'), f'{PCB_DIR}/libraries/'),
+            (re.compile(r'(?<![\w/-])jlcpcb_importer\.json'), f'{PCB_DIR}/jlcpcb_importer.json')]
+    for f in ('CLAUDE.md', 'README.md'):
+        p = os.path.join(root, f)
+        if not os.path.exists(p):
+            continue
+        for i, line in enumerate(read(p).split('\n'), 1):
+            if f'`{PCB_DIR}/`' in line:      # a line describing the PCB/ folder itself
+                continue
+            for rx, new in pats:
+                if rx.search(line):
+                    plan.add('check', f'{f}:{i} names an old path (now {new}): {line.strip()[:100]}')
+                    break
+
+
 def git(root, *args):
     try:
         return subprocess.run(['git', '-C', root, *args], capture_output=True, text=True, timeout=20)
@@ -201,6 +287,9 @@ def cmd_inspect(a):
                      ['CLAUDE.md', 'README.md', 'docs/project-summary.tex', '.gitignore', 'kit.json',
                       'tools/texmf', 'skills/kicad-schematic-review', 'skills/kicad-project-setup', '.claude/skills']}
     info['placeholders_left'] = left
+    old_layout = (len(pros) == 1 and os.path.dirname(pros[0]) == '') or os.path.isdir(os.path.join(root, OLD_REVIEWS))
+    info['layout'] = {'kicad_dir_is_pcb': info.get('kicad_dir') == PCB_DIR,
+                      'old_reviews_folder': os.path.isdir(os.path.join(root, OLD_REVIEWS))}
     rp = os.path.join(root, 'README.md')
     info['readme_is_kit_readme'] = os.path.exists(rp) and read(rp).startswith('# kicad-project-kit')
     sp = os.path.join(root, 'docs', 'project-summary.tex')
@@ -226,6 +315,8 @@ def cmd_inspect(a):
         mode = 'new'
     elif info['kit_version']:
         mode = 'done: set up already (offer to rewrite the summary, or update the kit tools with adopt)'
+        if old_layout:
+            mode += '; on the old layout: relayout moves it to PCB/ and docs/PCB/reviews/'
     else:
         mode = 'adopt'
     info['mode'] = mode
@@ -260,30 +351,37 @@ def cmd_new(a):
     plan = Plan(a.write)
     if not kit_version(root):
         raise SystemExit('no kit.json here: this is not a project made from the kit template (use adopt)')
-    pros = [p for p in kicad_projects(root) if os.path.dirname(p) == '']
+    pros = [p for p in kicad_projects(root) if os.path.dirname(p) in ('', PCB_DIR)]
     if len(pros) != 1:
-        raise SystemExit(f'expected one .kicad_pro in {root}, found {pros}')
-    stem = pros[0][:-len('.kicad_pro')]
+        raise SystemExit(f'expected one .kicad_pro in {root} or {PCB_DIR}/, found {pros}')
+    stem = os.path.basename(pros[0])[:-len('.kicad_pro')]
     if stem == 'kicad-project-kit':
         raise SystemExit('this is the kit itself, not a project made from it')
     lib = a.lib or sanitize_lib(stem)
     if sanitize_lib(lib) != lib:
         raise SystemExit(f'library name {lib!r} has characters the JLCPCB importer would change; try {sanitize_lib(lib)!r}')
-    libdir = os.path.join(root, 'libraries')
+    # 0. KiCAD opens a project made from a template at the top of its folder, so the template keeps its KiCAD
+    #    files there; they move into PCB/ now. A dry run reads them where they are for the steps below.
+    kdir = os.path.join(root, PCB_DIR)
+    if os.path.dirname(pros[0]) == '':
+        move_kicad(plan, root, stem)
+        if not a.write:
+            kdir = root
+    libdir = os.path.join(kdir, 'libraries')
     gen = os.path.join(libdir, GENERIC_LIB)
     # 1. the library: folder, files, nicknames, and every reference to them
     if lib != GENERIC_LIB and os.path.isdir(gen):
         new = os.path.join(libdir, lib)
         if os.path.exists(new):
             raise SystemExit(f'{new} already exists')
-        plan.add('rename', f'libraries/{GENERIC_LIB}/ -> libraries/{lib}/ (with its .pretty and .kicad_sym)')
+        plan.add('rename', f'{PCB_DIR}/libraries/{GENERIC_LIB}/ -> {PCB_DIR}/libraries/{lib}/ (with its .pretty and .kicad_sym)')
         if a.write:
             os.rename(gen, new)
             for ext in ('.pretty', '.kicad_sym'):
                 if os.path.exists(os.path.join(new, GENERIC_LIB + ext)):
                     os.rename(os.path.join(new, GENERIC_LIB + ext), os.path.join(new, lib + ext))
         base = new if a.write else gen
-        targets = [os.path.join(root, f) for f in ['fp-lib-table', 'sym-lib-table'] + os.listdir(root)
+        targets = [os.path.join(kdir, f) for f in ['fp-lib-table', 'sym-lib-table'] + os.listdir(kdir)
                    if f.endswith(('-lib-table', '.kicad_sch', '.kicad_pcb'))]
         for d, _, files in os.walk(base):
             targets += [os.path.join(d, f) for f in files if f.endswith(('.kicad_mod', '.kicad_sym'))]
@@ -303,27 +401,27 @@ def cmd_new(a):
                 plan.add('update', os.path.relpath(p, root))
     # KiCAD's template copy skips hidden files, so the kit's .gitkeep files don't arrive and git would drop
     # these empty folders (a missing .pretty folder is a KiCAD library error on the next clone)
-    for keep in (f'libraries/{lib}/{lib}.pretty', f'libraries/{lib}/3dmodels', 'docs/reviews'):
-        k = os.path.join(root, keep)
+    for keep in (f'libraries/{lib}/{lib}.pretty', f'libraries/{lib}/3dmodels'):
+        k = os.path.join(kdir, keep)
         if os.path.isdir(k if a.write else k.replace(f'libraries/{lib}', f'libraries/{GENERIC_LIB}').replace(f'/{lib}.pretty', f'/{GENERIC_LIB}.pretty')) \
                 and not os.listdir(k if a.write else k.replace(f'libraries/{lib}', f'libraries/{GENERIC_LIB}').replace(f'/{lib}.pretty', f'/{GENERIC_LIB}.pretty')):
-            plan.add('create', f'{keep}/.gitkeep')
+            plan.add('create', f'{PCB_DIR}/{keep}/.gitkeep')
             if a.write:
                 open(os.path.join(k, '.gitkeep'), 'w').close()
     # 2. KiCAD copies a template without editing it, so the .kicad_pro still names the template's files
-    p = os.path.join(root, stem + '.kicad_pro')
+    p = os.path.join(kdir, stem + '.kicad_pro')
     d = load_json(p)
     d.setdefault('meta', {})['filename'] = stem + '.kicad_pro'
     for s in d.get('schematic', {}).get('top_level_sheets', []) or []:
-        if not os.path.exists(os.path.join(root, s.get('filename', ''))):
+        if not os.path.exists(os.path.join(kdir, s.get('filename', ''))):
             s['filename'] = stem + '.kicad_sch'
             if s.get('name') == 'kicad-project-kit':
                 s['name'] = stem
     write_text(plan, p, dump_json(d), 'fix')
-    set_importer(plan, root, lib)
+    set_importer(plan, kdir, lib)
     # 3. names into CLAUDE.md, the summary's title block and a project README
-    values = {'PROJECT_NAME': a.name, 'PROJECT_CODE': a.code, 'AUTHOR': a.author, 'KICAD_PROJECT': stem,
-              'LIB_NAME': lib, 'LIB_PATH': f'libraries/{lib}', 'KIT_VERSION': kit_version(root)}
+    values = {'PROJECT_NAME': a.name, 'PROJECT_CODE': a.code, 'AUTHOR': a.author, 'KICAD_PROJECT': f'{PCB_DIR}/{stem}',
+              'LIB_NAME': lib, 'LIB_PATH': f'{PCB_DIR}/libraries/{lib}', 'KIT_VERSION': kit_version(root)}
     cm = os.path.join(root, 'CLAUDE.md')
     if os.path.exists(cm):
         write_text(plan, cm, fill(read(cm), values, tex_lines=True), 'fill')
@@ -331,6 +429,33 @@ def cmd_new(a):
     readme = os.path.join(root, 'README.md')
     if not os.path.exists(readme) or read(readme).startswith('# kicad-project-kit'):
         write_text(plan, readme, fill(read(os.path.join(SKILL_DIR, 'templates', 'README.md')), values), 'replace')
+    plan.add('you', f'open the project from {PCB_DIR}/{stem}.kicad_pro from now on')
+    plan.show()
+
+
+# ------------------------------------------------------------------ relayout
+def cmd_relayout(a):
+    root = os.path.abspath(a.root)
+    plan = Plan(a.write)
+    pros = kicad_projects(root)
+    top = [p for p in pros if os.path.dirname(p) == '']
+    stem = None
+    if len(top) > 1:
+        raise SystemExit(f'several KiCAD projects at the top ({top}): move them by hand')
+    if top:
+        stem = top[0][:-len('.kicad_pro')]
+        if stem == 'kicad-project-kit':
+            raise SystemExit('this is the kit itself: its KiCAD files stay at the top so KiCAD can use it as a template')
+        move_kicad(plan, root, stem)
+    elif any(os.path.dirname(p) == PCB_DIR for p in pros):
+        stem = os.path.basename([p for p in pros if os.path.dirname(p) == PCB_DIR][0])[:-len('.kicad_pro')]
+        plan.add('ok', f'the KiCAD project is in {PCB_DIR}/ already')
+    elif pros:
+        plan.add('note', f'KiCAD projects in their own folders stay where they are: {pros}')
+    move_reviews(plan, root)
+    if stem:
+        stale_paths(plan, root, stem)
+    plan.add('next', 'adopt --kit <kit> for the kit files in the new folders (latexmkrc); then fix the lines marked check')
     plan.show()
 
 
@@ -506,6 +631,10 @@ def cmd_kit_lint(a):
             bad.append(f'{f} has no {{{{...}}}} placeholders left: was the kit itself filled in?')
     if not os.path.isdir(os.path.join(kit, 'libraries', GENERIC_LIB)):
         bad.append(f'libraries/{GENERIC_LIB}/ is missing')
+    if not os.path.exists(os.path.join(kit, REVIEW_SRC, 'latexmkrc')):
+        bad.append(f'{REVIEW_SRC}/latexmkrc is missing')
+    if os.path.isdir(os.path.join(kit, OLD_REVIEWS)):
+        bad.append(f'{OLD_REVIEWS}/ is the old reviews folder; reviews live in {REVIEWS}/')
     for s in sorted(os.listdir(os.path.join(kit, 'skills'))):
         sd = os.path.join(kit, 'skills', s)
         if not os.path.isdir(sd):
@@ -542,6 +671,7 @@ def common(p, names=False):
 
 common(sub.add_parser('inspect'))
 common(sub.add_parser('new'), True)
+common(sub.add_parser('relayout'))
 p = common(sub.add_parser('adopt'), True)
 p.add_argument('--kit', required=True)
 p.add_argument('--kicad-dir')
@@ -553,5 +683,5 @@ p = common(sub.add_parser('config'))
 p.add_argument('--grade', choices=['on', 'off'], required=True)
 common(sub.add_parser('kit-lint'))
 a = ap.parse_args()
-{'inspect': cmd_inspect, 'new': cmd_new, 'adopt': cmd_adopt, 'summary': cmd_summary,
+{'inspect': cmd_inspect, 'new': cmd_new, 'relayout': cmd_relayout, 'adopt': cmd_adopt, 'summary': cmd_summary,
  'config': cmd_config, 'kit-lint': cmd_kit_lint}[a.cmd](a)

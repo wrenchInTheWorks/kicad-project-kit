@@ -3,15 +3,22 @@
 Made from kicad-project-kit v{{KIT_VERSION}}. The `kicad-project-setup` skill filled this in; edit anything here as the project's rules change.
 
 ## Skills in this project
-- `kicad-schematic-review` (source in `skills/`): reviews the schematic, tidies symbol fields, checks footprints, runs ERC and writes a report into `docs/reviews/`.
+- `kicad-schematic-review` (source in `skills/`): reviews the schematic, tidies symbol fields, checks footprints, runs ERC and writes a report into `docs/PCB/reviews/`.
 - `kicad-project-setup` (source in `skills/`): set this project up from the kit; run it again to rewrite the project summary or update the kit's tools and skills.
 - Claude Code loads skills from `.claude/skills/`; `tools/install-skills.sh` copies them there from `skills/`. In the Claude app, install them once from the ZIP that `tools/pack-skills.sh` makes (see README).
 - Claude can't write into `.claude/` with its remote file tools: it edits `skills/`, and you run `tools/install-skills.sh`.
 
+## Layout
+One repo holds the whole project, with a folder per aspect at the top, made as it's needed:
+- `PCB/`: the KiCAD project, its library tables, `libraries/`, `jlcpcb_importer.json` and exports
+- `docs/`: the project summary at the top, and a subfolder per aspect (`docs/PCB/` for the board)
+- other aspects as they come (`firmware/`, `design/`, `mechanical/`...)
+- `tools/` and `skills/`: the kit's tools and Claude skills; `.review-work/`: review scratch space (git-ignored)
+
 ## Paths
-- KiCAD project: `{{KICAD_PROJECT}}.kicad_pro` (root sheet `{{KICAD_PROJECT}}.kicad_sch`)
+- KiCAD project: `{{KICAD_PROJECT}}.kicad_pro` (root sheet `{{KICAD_PROJECT}}.kicad_sch`). Scripts that take `--project` want its folder.
 - Project summary: `docs/project-summary.tex`
-- Reviews folder: `docs/reviews/`
+- Reviews: PDFs in `docs/PCB/reviews/`; their LaTeX sources, figures and `parts.json` in `docs/PCB/reviews/latex/`
 - Project library nickname: `{{LIB_NAME}}` (the JLCPCB importer's `lib_prefix` is set to match)
   - footprints: `{{LIB_PATH}}/{{LIB_NAME}}.pretty`
   - symbols: `{{LIB_PATH}}/{{LIB_NAME}}.kicad_sym`
@@ -200,6 +207,6 @@ The review scripts read this block. Keep it in step with the text above.
 - None defined yet.
 
 ## Report
-- LaTeX: `\documentclass{pascoe}` plus `\usepackage{pascoe-review}`, both from `tools/texmf` (to use your own style, see the README: change these names and the title block below). Build with `latexmk` inside `docs/` or `docs/reviews/`: the `latexmkrc` there selects XeLaTeX, keeps aux files in `.build/` and points TeX at `tools/texmf`.
+- LaTeX: `\documentclass{pascoe}` plus `\usepackage{pascoe-review}`, both from `tools/texmf` (to use your own style, see the README: change these names and the title block below). Build with `latexmk` inside `docs/` (the summary) or `docs/PCB/reviews/latex/` (reviews): the `latexmkrc` there selects XeLaTeX, keeps aux files in `.build/` and points TeX at `tools/texmf`; in `latex/` it writes the PDF one level up, into `docs/PCB/reviews/`.
 - Title block: `\project{{{PROJECT_NAME}}}`, `\doctype{Schematic review}`, `\docnumber{{{PROJECT_CODE}}-REV-NNN}` (one number per review), `\revision{A}`, `\docstatus{released}`, `\author{Claude for {{AUTHOR}}}`.
-- Naming: `docs/reviews/YYYY-MM-DD_schematic-review.tex`
+- Naming: `docs/PCB/reviews/latex/YYYY-MM-DD_schematic-review-NNN.tex`, NNN being the review number (the `\docnumber`'s last three digits); the PDF builds to `docs/PCB/reviews/`. Layout reviews share the numbering: `\doctype{Layout review}`, named `YYYY-MM-DD_layout-review-NNN.tex`.

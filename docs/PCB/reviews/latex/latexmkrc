@@ -1,0 +1,13 @@
+# Build with XeLaTeX, aux files in .build/, and use the kit's copy of the
+# pascoe class, review layer and IBM Plex fonts (tools/texmf, found by
+# looking up from here), so documents compile the same on any machine with
+# a TeX install. The PDF goes one folder up, so docs/PCB/reviews/ holds
+# just the reports and this folder holds their sources.
+use Cwd 'getcwd';
+use File::Basename 'dirname';
+$pdf_mode = 5;
+$aux_dir = '.build';
+$out_dir = '..';
+my $top = getcwd();
+$top = dirname($top) until -d "$top/tools/texmf" or $top eq dirname($top);
+$ENV{'TEXMFHOME'} = "$top/tools/texmf";

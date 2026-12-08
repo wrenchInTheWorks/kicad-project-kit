@@ -14,7 +14,9 @@ The aim is a review quick enough to run, fix, and run again. Do one careful pass
 The skill ships inside kicad-project-kit, the project template. Its source is `skills/kicad-schematic-review/`, and `tools/install-skills.sh` copies it to `.claude/skills/`, where Claude Code finds it. Every project made from the kit carries it, along with:
 - `CLAUDE.md`: the project's rules, including a `json kicad-review-fields` block the scripts read
 - `tools/texmf`: the report's LaTeX class, review layer and fonts
-- `docs/latexmkrc`: build settings pointing TeX at that folder
+- `docs/latexmkrc` and `docs/PCB/reviews/latex/latexmkrc`: build settings pointing TeX at that folder
+
+Projects use the kit's repo layout: the KiCAD project in `PCB/`, documents in `docs/`, review PDFs in `docs/PCB/reviews/` and their sources in its `latex/` folder. CLAUDE.md's Paths section is the authority for where things are. Below, `<root>.kicad_sch` means the root sheet with its folder (`PCB/<name>.kicad_sch`), and `--project <dir>` takes the KiCAD project's folder (`PCB`). Run commands from the repo root.
 
 The scripts are in this skill's `scripts/` folder. If this copy of the skill came without them (installed from a save card, say), use the project's copy at `skills/kicad-schematic-review/scripts/`. Remote file tools can't write into a project's `.claude/` folder, so when you improve the skill, edit `skills/` and ask the user to run `tools/install-skills.sh`.
 
@@ -269,11 +271,11 @@ For each recommendation give what, why, the expected effect (cost, reliability, 
 
 ## Stage 7: Report
 
-**Where:** the reviews folder from CLAUDE.md (default `docs/reviews/`), named per CLAUDE.md (default `YYYY-MM-DD_schematic-review.tex`).
+**Where:** the review sources folder from CLAUDE.md (default `docs/PCB/reviews/latex/`), named per CLAUDE.md (default `YYYY-MM-DD_schematic-review-NNN.tex`, NNN the review number). Figures the report includes go there too. The PDF builds one level up, into the reviews folder, so that folder lists only the reports.
 
-**Write `parts.json` beside the report,** with one record per unique part: identity, the supplier data from Stage 1, stock status and its source, JLCPCB classification, price, and lookup date. The next re-run reuses it.
+**Write `parts.json` beside the report source,** with one record per unique part: identity, the supplier data from Stage 1, stock status and its source, JLCPCB classification, price, and lookup date. The next re-run reuses it.
 
-**Build it in the project's document style.** CLAUDE.md's Report section names the document class and the review package. The kit's default is the M. Pascoe document system: `\documentclass{pascoe}` plus the review layer `\usepackage{pascoe-review}`. Whichever it is, the class, package and fonts live in the project's `tools/texmf`, and the style provides the components listed below (the kit README lists them for anyone writing their own). The `latexmkrc` in `docs/reviews/` points TeX there, so the report builds the same on any machine with TeX, whatever is installed globally.
+**Build it in the project's document style.** CLAUDE.md's Report section names the document class and the review package. The kit's default is the M. Pascoe document system: `\documentclass{pascoe}` plus the review layer `\usepackage{pascoe-review}`. Whichever it is, the class, package and fonts live in the project's `tools/texmf`, and the style provides the components listed below (the kit README lists them for anyone writing their own). The `latexmkrc` in `docs/PCB/reviews/latex/` points TeX there, so the report builds the same on any machine with TeX, whatever is installed globally.
 - **Title block,** from CLAUDE.md: `\project`, `\doctype{Schematic review}`, `\docnumber` (one number per review, e.g. `IDOOR-REV-001`), `\revision{A}`, `\docstatus{released}`, `\author{Claude for M. Pascoe}`, `\docdate` (ISO).
 - **Title:** `\title{Schematic review}`, with `\subtitle` set to the verdict in a few words (e.g. "Not ready to order"). `\lede` gives the verdict in a short paragraph naming the finding IDs that drive it.
 - **Use the class's own components** rather than inventing new ones:
@@ -283,7 +285,7 @@ For each recommendation give what, why, the expected effect (cost, reliability, 
   - `\code{...}` for short part numbers, field and file names; `\mono{...}` for long names that must break
   - `ptable` for short tables and `ptablelong` for ones that may run over a page, with `\colhead`, `\theadrule`, `\rowrule` and `\totalrule`
   - the `important` callout around "Check by hand"
-- **Compile on the Mac:** run `latexmk <report>.tex` inside `docs/reviews/`. The local `latexmkrc` selects XeLaTeX, puts aux files in `.build/` and sets `TEXMFHOME` to the kit's tree. The PDF lands next to the `.tex`.
+- **Compile on the Mac:** run `latexmk <report>.tex` inside `docs/PCB/reviews/latex/`. The local `latexmkrc` selects XeLaTeX, puts aux files in `.build/`, sets `TEXMFHOME` to the kit's tree and writes the PDF one level up, into `docs/PCB/reviews/`.
 - Escape LaTeX special characters in part numbers and net names (`_ # % & $ ^ ~ { } \`); net names like `+3V3` and `/USB_D+` are common culprits.
 - Write Ω, µ and ± as plain Unicode characters (`\textOmega` isn't defined under fontspec), and keep Chinese-language text out of the report.
 - Use ragged-right `p{}` columns in tables.

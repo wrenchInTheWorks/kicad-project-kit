@@ -1,7 +1,0 @@
-# Build with XeLaTeX, aux files in .build/, and use the kit's copy of the
-# pascoe class, review layer and IBM Plex fonts (tools/texmf), so documents
-# compile the same on any machine with a TeX install.
-use Cwd 'abs_path';
-$pdf_mode = 5;
-$aux_dir = '.build';
-$ENV{'TEXMFHOME'} = abs_path('../../tools/texmf');

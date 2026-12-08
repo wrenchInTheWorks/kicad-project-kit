@@ -9,6 +9,7 @@ Gets a KiCAD project to the state the `kicad-schematic-review` skill expects:
 - `CLAUDE.md` in the project root with the project's names, paths and field rules
 - the project library named after the project, and the JLCPCB importer pointed at it
 - the kit's field name templates and BOM columns in the `.kicad_pro`
+- the kit's repo layout: the KiCAD project in `PCB/`, documents in `docs/` (review PDFs in `docs/PCB/reviews/`, their sources in its `latex/`), a folder per other aspect as it comes
 - `tools/` (LaTeX class, fonts, skill scripts), `skills/` and `docs/` in place
 - `docs/project-summary.tex` written with the designer, and its PDF built
 - a git repo with a first commit, and a private GitHub repo if the user wants one
@@ -16,7 +17,8 @@ Gets a KiCAD project to the state the `kicad-schematic-review` skill expects:
 The project summary is the part that matters most. Every review checks the board against it, so a vague summary gives vague reviews. Spend the effort there.
 
 ## The kit
-- Repository: `https://github.com/wrenchInTheWorks/kicad-project-kit` (also in the kit's `kit.json` as `repo`). Kit layout and rename rules are in `kit.json`.
+- Repository: `https://github.com/wrenchInTheWorks/kicad-project-kit` (also in the kit's `kit.json` as `repo`). The repo layout, rename rules and the files adopt copies are in `kit.json`.
+- **Repo layout.** One repo per project, holding everything, with a folder per aspect at the top: `PCB/` for the KiCAD project (with its library tables, `libraries/`, `jlcpcb_importer.json` and exports), `docs/` for documents (the project summary at the top, a subfolder per aspect, review PDFs in `docs/PCB/reviews/` and their LaTeX sources, figures and `parts.json` in `docs/PCB/reviews/latex/`), and `firmware/`, `design/` and so on as the user makes them. KiCAD opens a project made from a template at the top of its folder, so the kit keeps its KiCAD files there and `new` moves them into `PCB/`.
 - Script: `scripts/setup_project.py` in this skill's folder (or the project's copy at `skills/kicad-project-setup/scripts/`). Every command prints a plan and changes nothing without `--write`. `--help` lists the commands.
 
 ## Where commands run
@@ -26,7 +28,7 @@ Same split as the review skill:
 - In Claude Code (macOS, Windows or Linux), one local shell does both: read "on the Mac" below as "in the local shell". On Windows, Python is usually `py` and Git for Windows provides `bash` for `tools/install-skills.sh`.
 
 ## Ground rules
-- **KiCAD closed.** Setup renames library files and edits files KiCAD holds open. Check for `~*.lck` files beside the `.kicad_pro`; if any exist, ask the user to close KiCAD and wait.
+- **KiCAD closed.** Setup moves and renames project files and edits files KiCAD holds open. Check for `~*.lck` files beside the `.kicad_pro`; if any exist, ask the user to close KiCAD and wait. After a move, the user opens the project from `PCB/`.
 - **Only the project's own files.** The only library renamed or created is the project's. Never edit KiCAD's stock libraries or the user's personal ones.
 - **Nothing the designer wrote is lost silently.** An existing CLAUDE.md, README or summary is read first and its content carried over; say what moved where.
 - **No commit and no push without a yes.** Ask before the first commit, and again before creating or pushing to a GitHub repo.
@@ -36,7 +38,7 @@ Same split as the review skill:
 Run `setup_project.py inspect --root <project root>`. The project root is the folder that holds (or will hold) `CLAUDE.md`, `docs/` and `.git`; the KiCAD files can be in a subfolder of it. `mode` says which case applies:
 - **`new`**: KiCAD made this folder from the kit template (it has `kit.json`, the generic `libraries/project/`, and `{{...}}` placeholders). Go to Step 2a.
 - **`adopt`**: an existing KiCAD project without the kit. Go to Step 2b.
-- **`done`**: set up already. Ask what the user wants: rewrite or update the summary (Step 3), or update the kit's tools and skills (Step 2b, which updates kit-owned files and leaves the project's own alone).
+- **`done`**: set up already. Ask what the user wants: rewrite or update the summary (Step 3), or update the kit's tools and skills (Step 2b, which updates kit-owned files and leaves the project's own alone). If `mode` also says it's on the old layout (KiCAD files at the top, reviews in `docs/reviews/`), do Step 2c with the tools update.
 - **`ask`**: several `.kicad_pro` files. Ask which board this is for (`--kicad-dir`).
 
 Also note: lock files, the git state (`git` is null outside a repo), and whether `.claude/skills` exists.
@@ -50,12 +52,13 @@ Ask once, in one AskUserQuestion, offering a default for each so a click accepts
 
 ## Step 2a: New project (from the template)
 1. `setup_project.py new --root <root> --name ... --code ... --author ...` and read the plan. It:
+   - moves the KiCAD project into `PCB/`: the `.kicad_*` files, both library tables, `libraries/`, `jlcpcb_importer.json`, and backups or exports named after the project
    - renames `libraries/project/` and its `.pretty` and `.kicad_sym` to the library name, and every reference to them (both library tables, `project:` prefixes, `${KIPRJMOD}` model paths)
    - fixes `meta.filename` in the `.kicad_pro` (KiCAD copies a template without editing its contents)
    - sets the JLCPCB importer's `lib_prefix` to the library name, so imported parts land in it even if the project is renamed later
    - fills CLAUDE.md and the summary's title block, and replaces the kit's README with the project's
 2. Run it again with `--write`, then `inspect` once more: only the summary's content placeholders should be left.
-3. Check KiCAD can load it, on the Mac: `kicad-cli sch erc --format json -o .review-work/erc.json <root sheet>`. A blank project gives no violations; a "library not found" or "not configured" message means a rename missed a reference.
+3. Check KiCAD can load it, on the Mac: `kicad-cli sch erc --format json -o .review-work/erc.json PCB/<name>.kicad_sch`. A blank project gives no violations; a "library not found" or "not configured" message means a rename missed a reference.
 4. Check for anything the template copy left out. KiCAD skips hidden folders, so `.claude/` never arrives; `.gitignore` does. If `.gitignore` is missing, copy it from the kit (Step 2b explains getting the kit).
 
 ## Step 2b: Existing project (or updating the kit's tools)
@@ -72,13 +75,23 @@ In Claude Code, `git clone --depth 1` into a temporary folder.
    - copies or updates the kit-owned files (`kit.json` lists them: `tools/`, `skills/`, the `latexmkrc` files)
    - adds the kit's missing lines to `.gitignore`
    - merges the kit's field name templates and BOM columns into the `.kicad_pro`, keeping every setting the project already has
-   - uses the project's library if it's in the kit layout (`libraries/X/X.pretty`); otherwise creates one and adds it to both tables. Libraries in other layouts are left alone and listed.
+   - uses the project's library if it's in the kit layout (`libraries/X/X.pretty` beside the `.kicad_pro`); otherwise creates one and adds it to both tables. Libraries in other layouts are left alone and listed.
    - adds `jlcpcb_importer.json` if missing
    - writes CLAUDE.md and, if there's none, a README
 3. **An existing CLAUDE.md** is skipped unless you pass `--replace-claude-md`. Read it, then re-run with the flag, and carry its project-specific rules into the new one (drafting conventions, house rules, notes about the board). Tell the user what you carried over. For a project already on the kit, don't replace it: compare the kit's CLAUDE.md template with the project's and offer the rules-block changes instead.
 4. Before writing, on the Mac: export the netlist (`kicad-cli sch export netlist -o .review-work/setup-before.net <root sheet>`) and the ERC report (`kicad-cli sch erc --format json --severity-all -o .review-work/setup-before-erc.json <root sheet>`).
 5. Run with `--write`.
 6. Prove the design didn't change: export both again, run `skills/kicad-schematic-review/scripts/netdiff.py` on the two netlists (the connections must be identical), and compare ERC violation counts by type (they must be unchanged). If anything differs, restore from git and report it.
+
+## Step 2c: Move a project onto the repo layout
+For a kit project from v0.2 or earlier (KiCAD files at the top, reviews in `docs/reviews/`), or an adopted project whose KiCAD files sit at the top of the repo, when the user agrees:
+1. KiCAD closed. Commit or set aside any unrelated work first, so the move is a commit of its own.
+2. On the Mac, export the netlist and the ERC report as in Step 2b, and for a board with a layout also `kicad-cli pcb drc --format json --severity-all --schematic-parity -o .review-work/relayout-before-drc.json <board>`.
+3. `setup_project.py relayout --root <root>`, read the plan, then run it with `--write`. It moves the KiCAD project into `PCB/` (KiCAD's lock files stop it), and splits `docs/reviews/` into the PDFs (`docs/PCB/reviews/`) and everything else (`docs/PCB/reviews/latex/`: sources, figures, `parts.json`). The `check` lines list what in CLAUDE.md and the README still names an old path.
+4. `adopt` with the kit (Step 2b) to bring in the `latexmkrc` for the new folders and the rest of the current kit files.
+5. Fix the lines `relayout` listed: in CLAUDE.md, the Paths and Report sections and the Layout section from the kit's template; in the README, its table. Comments inside released reports can stay as they are.
+6. Prove nothing broke: export again from `PCB/` and compare (`netdiff.py`, ERC counts, DRC counts and parity), and rebuild one review with `latexmk` inside `docs/PCB/reviews/latex/`: the PDF should land in `docs/PCB/reviews/`. A built PDF that differs only in its build date isn't a change worth committing; restore it.
+7. Commit on a yes (`Move to the kit's repo layout`), and tell the user to open the project from `PCB/` from now on.
 
 ## Step 3: The project summary
 Write `docs/project-summary.tex` with the designer. Its sections, and what a reviewer needs from each:
