@@ -8,10 +8,10 @@ One repo per project, holding everything: the board, firmware, artwork, mechanic
 ```
 my-board/
 ├── PCB/                       the KiCAD project, its library tables, libraries/ and importer settings
-├── docs/
-│   ├── project-summary.tex    design intent (the PDF builds beside it)
-│   └── PCB/reviews/           review PDFs, one per review
-│       └── latex/             their LaTeX sources, figures and parts.json
+├── docs/                      PDFs, in a folder per aspect so they're quick to find
+│   ├── project-summary.pdf    design intent
+│   ├── PCB/reviews/           review PDFs, one per review
+│   └── latex/                 every LaTeX source: summary, reports, figures, parts.json
 ├── firmware/, design/, ...    other aspects, as they come
 ├── tools/, skills/            the kit's tools and Claude skills
 └── CLAUDE.md, README.md
@@ -31,9 +31,9 @@ kicad-project-kit/
 ├── jlcpcb_importer.json       JLCPCB importer settings (setup points lib_prefix at the project library)
 ├── libraries/project/         project.pretty, project.kicad_sym, 3dmodels/
 ├── docs/
-│   ├── project-summary.tex    design intent; written with the designer at setup
-│   ├── latexmkrc              XeLaTeX, .build/ aux folder, TeX pointed at tools/texmf
-│   └── PCB/reviews/           review PDFs; latex/ holds their sources (with its own latexmkrc)
+│   ├── latex/                 every LaTeX source, and the latexmkrc that builds them
+│   │   └── project-summary.tex   design intent; written with the designer at setup
+│   └── PCB/reviews/           review PDFs land here
 ├── skills/                    the Claude skills (the source: edit here)
 │   ├── kicad-project-setup/   finishes a new project, adopts an existing one, writes the summary
 │   └── kicad-schematic-review/   reviews the schematic and writes the report
@@ -82,7 +82,7 @@ Ask Claude to set up the project. With no `kit.json` in the folder, the setup sk
 It writes `CLAUDE.md` (carrying over any project rules you already had) and then the project summary. It checks the netlist and ERC are unchanged afterwards. It offers to move a KiCAD project that sits at the top of the repo into `PCB/`. Run it again later on a kit project to update its tools and skills.
 
 ## Move an older kit project to this layout
-Projects made with kit v0.2 or earlier keep their KiCAD files at the top and reviews in `docs/reviews/`. Ask Claude to update the project's kit tools: the setup skill runs `setup_project.py relayout`, which moves the KiCAD project into `PCB/` and splits the reviews into PDFs and `latex/` sources, then updates the kit files and the paths in `CLAUDE.md` and the README. Close KiCAD first, and open the project from `PCB/` afterwards.
+Projects made with kit v0.3 or earlier keep their KiCAD files at the top, or their LaTeX sources outside `docs/latex/`. Ask Claude to update the project's kit tools: the setup skill runs `setup_project.py relayout`, which moves the KiCAD project into `PCB/`, the LaTeX sources into `docs/latex/` and the review PDFs into `docs/PCB/reviews/`, then updates the kit files and the paths in `CLAUDE.md` and the README. Close KiCAD first, and open the project from `PCB/` afterwards.
 
 ## Claude skills
 The skills live in `skills/`. That's the copy to edit, and the one Claude edits: its remote file tools can't write into `.claude/`.
@@ -124,7 +124,13 @@ On Windows, TeX Live is the one to use: the kit's `latexmkrc` points TeX at `too
 Optional: the Fabrication Toolkit plugin (JLCPCB production files) and the JLCPCB importer plugin, both from KiCAD's Plugin and Content Manager.
 
 ## Building documents
-Run `latexmk <file>.tex` inside `docs/` (the summary) or `docs/PCB/reviews/latex/` (reviews), on either system. The local `latexmkrc` selects XeLaTeX, keeps aux files in `.build/` and uses the class and fonts in `tools/texmf`, so nothing else needs installing. In `latex/` it writes the PDF one level up, so the reviews folder lists just the reports.
+Every LaTeX source lives in `docs/latex/`. Run `latexmk <file>.tex` there, one file at a time, on either system. The local `latexmkrc` selects XeLaTeX, keeps aux files in `.build/` and uses the class and fonts in `tools/texmf`, so nothing else needs installing. It writes each PDF to the folder the source names in a comment near its top, relative to `docs/`, so the PDFs stay easy to find:
+
+```latex
+% pdf-dir: PCB/reviews
+```
+
+A source without one (the project summary) builds into `docs/`.
 
 ## Using your own document style
 The project summary and every review report are LaTeX documents built from what's in `tools/texmf`. The kit ships one style (`pascoe.cls`, its review package `pascoe-review.sty`, and IBM Plex fonts). You can swap in your own.
@@ -139,7 +145,7 @@ The project summary and every review report are LaTeX documents built from what'
 1. Put your class (say `mystyle.cls`), a review package to go with it (`mystyle-review.sty`) and your fonts under `tools/texmf`.
 2. Make them provide the commands in the table below, with the same names and arguments. The review skill builds reports from these and adds no layout of its own. `pascoe-review.sty` is a short example of the review part.
 3. In `CLAUDE.md`, under Report, change the class and package names and the title block: document number pattern, author, status.
-4. In `docs/project-summary.tex`, change `\documentclass` and the title block to match.
+4. In `docs/latex/project-summary.tex`, change `\documentclass` and the title block to match.
 5. Test by building the summary and an existing review report with `latexmk`.
 
 Make the change in your own copy of the kit and every new project gets it; make it in one project and only that project does. If you share the kit, check that your fonts' licences allow it.

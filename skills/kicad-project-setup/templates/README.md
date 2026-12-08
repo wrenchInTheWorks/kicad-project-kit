@@ -5,12 +5,12 @@
 | | |
 |---|---|
 | KiCAD project | `{{KICAD_PROJECT}}.kicad_pro` |
-| Project summary | `docs/project-summary.tex` (design intent; the PDF builds beside it) |
-| Reviews | `docs/PCB/reviews/` (PDFs; their LaTeX sources in `latex/`) |
+| Project summary | `docs/project-summary.pdf` (design intent; source in `docs/latex/`) |
+| Reviews | `docs/PCB/reviews/` (PDFs; sources in `docs/latex/`) |
 | Project library | `{{LIB_NAME}}`, in `{{LIB_PATH}}/` |
 | Rules for Claude | `CLAUDE.md` |
 
-One repo holds the whole project, with a folder per aspect: `PCB/` for the board, `docs/` for documents (a subfolder per aspect), and others such as `firmware/` or `design/` as they come.
+One repo holds the whole project, with a folder per aspect: `PCB/` for the board, `docs/` for documents (PDFs in a folder per aspect, every LaTeX source in `docs/latex/`), and others such as `firmware/` or `design/` as they come.
 
 ## Working on it with Claude
 - **Review the schematic:** ask Claude to review the board. The `kicad-schematic-review` skill tidies the symbol fields, checks footprints, runs ERC and writes a report into `docs/PCB/reviews/`, with a git commit before and after.
@@ -20,7 +20,7 @@ One repo holds the whole project, with a folder per aspect: `PCB/` for the board
 Claude Code loads the skills from `.claude/skills/`. After the kit's skills change, run `bash tools/install-skills.sh` and commit the result.
 
 ## Building the documents
-Run `latexmk <file>.tex` inside `docs/` (the summary) or `docs/PCB/reviews/latex/` (reviews; the PDF lands one level up). The local `latexmkrc` uses XeLaTeX and the class and fonts in `tools/texmf`, so nothing else needs installing beyond a TeX distribution.
+Run `latexmk <file>.tex` inside `docs/latex/`, one file at a time. Each PDF lands in the folder its source names in a `% pdf-dir:` comment: the summary in `docs/`, reviews in `docs/PCB/reviews/`. The local `latexmkrc` uses XeLaTeX and the class and fonts in `tools/texmf`, so nothing else needs installing beyond a TeX distribution.
 
 ---
 Made from kicad-project-kit v{{KIT_VERSION}}.

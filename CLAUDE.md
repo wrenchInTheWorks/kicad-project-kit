@@ -11,14 +11,14 @@ Made from kicad-project-kit v{{KIT_VERSION}}. The `kicad-project-setup` skill fi
 ## Layout
 One repo holds the whole project, with a folder per aspect at the top, made as it's needed:
 - `PCB/`: the KiCAD project, its library tables, `libraries/`, `jlcpcb_importer.json` and exports
-- `docs/`: the project summary at the top, and a subfolder per aspect (`docs/PCB/` for the board)
+- `docs/`: the PDFs, in a folder per aspect so they're quick to find (the project summary at the top, reviews in `docs/PCB/reviews/`); every LaTeX source lives in `docs/latex/`
 - other aspects as they come (`firmware/`, `design/`, `mechanical/`...)
 - `tools/` and `skills/`: the kit's tools and Claude skills; `.review-work/`: review scratch space (git-ignored)
 
 ## Paths
 - KiCAD project: `{{KICAD_PROJECT}}.kicad_pro` (root sheet `{{KICAD_PROJECT}}.kicad_sch`). Scripts that take `--project` want its folder.
-- Project summary: `docs/project-summary.tex`
-- Reviews: PDFs in `docs/PCB/reviews/`; their LaTeX sources, figures and `parts.json` in `docs/PCB/reviews/latex/`
+- Project summary: `docs/latex/project-summary.tex` (PDF: `docs/project-summary.pdf`)
+- Reviews: PDFs in `docs/PCB/reviews/`; their LaTeX sources, figures and `parts.json` in `docs/latex/`
 - Project library nickname: `{{LIB_NAME}}` (the JLCPCB importer's `lib_prefix` is set to match)
   - footprints: `{{LIB_PATH}}/{{LIB_NAME}}.pretty`
   - symbols: `{{LIB_PATH}}/{{LIB_NAME}}.kicad_sym`
@@ -207,6 +207,6 @@ The review scripts read this block. Keep it in step with the text above.
 - None defined yet.
 
 ## Report
-- LaTeX: `\documentclass{pascoe}` plus `\usepackage{pascoe-review}`, both from `tools/texmf` (to use your own style, see the README: change these names and the title block below). Build with `latexmk` inside `docs/` (the summary) or `docs/PCB/reviews/latex/` (reviews): the `latexmkrc` there selects XeLaTeX, keeps aux files in `.build/` and points TeX at `tools/texmf`; in `latex/` it writes the PDF one level up, into `docs/PCB/reviews/`.
+- LaTeX: `\documentclass{pascoe}` plus `\usepackage{pascoe-review}`, both from `tools/texmf` (to use your own style, see the README: change these names and the title block below). Build with `latexmk <file>.tex` inside `docs/latex/`, one file at a time: the `latexmkrc` there selects XeLaTeX, keeps aux files in `.build/`, points TeX at `tools/texmf`, and writes the PDF to the folder the source names in a `% pdf-dir:` comment near its top (relative to `docs/`; none means `docs/`). Every review report carries `% pdf-dir: PCB/reviews`.
 - Title block: `\project{{{PROJECT_NAME}}}`, `\doctype{Schematic review}`, `\docnumber{{{PROJECT_CODE}}-REV-NNN}` (one number per review), `\revision{A}`, `\docstatus{released}`, `\author{Claude for {{AUTHOR}}}`.
-- Naming: `docs/PCB/reviews/latex/YYYY-MM-DD_schematic-review-NNN.tex`, NNN being the review number (the `\docnumber`'s last three digits); the PDF builds to `docs/PCB/reviews/`. Layout reviews share the numbering: `\doctype{Layout review}`, named `YYYY-MM-DD_layout-review-NNN.tex`.
+- Naming: `docs/latex/YYYY-MM-DD_schematic-review-NNN.tex`, NNN being the review number (the `\docnumber`'s last three digits); the PDF builds to `docs/PCB/reviews/`. Layout reviews share the numbering: `\doctype{Layout review}`, named `YYYY-MM-DD_layout-review-NNN.tex`.

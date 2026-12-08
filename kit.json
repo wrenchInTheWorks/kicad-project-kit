@@ -1,14 +1,13 @@
 {
   "kit": "kicad-project-kit",
-  "version": "0.3",
+  "version": "0.4",
   "repo": "https://github.com/wrenchInTheWorks/kicad-project-kit",
   "about": "Read by the kicad-project-setup skill. The kit is a KiCAD project template: KiCAD copies it (minus meta/, .git, *-backups and anything .gitignore lists) and renames the kicad-project-kit.* files; the setup skill moves the KiCAD project into PCB/, renames the rest and fills in the {{...}} values.",
   "layout": {
     "about": "One repo per project, holding everything: a folder per aspect at the top, made as it's needed. KiCAD opens a project made from a template at the top of its folder, so the template keeps its KiCAD files there and setup_project.py new moves them into PCB/; relayout does the same for projects on the older layout.",
     "PCB/": "the KiCAD project: .kicad_pro/_sch/_pcb, library tables, libraries/, jlcpcb_importer.json, exports",
-    "docs/": "project-summary.tex at the top; a subfolder per aspect (docs/PCB/ for the board)",
-    "docs/PCB/reviews/": "review PDFs, so the folder reads as a list of reports",
-    "docs/PCB/reviews/latex/": "their LaTeX sources, figures and parts.json; latexmk here writes the PDF one level up",
+    "docs/": "PDFs, in a folder per aspect so they're quick to find: project-summary.pdf at the top, review PDFs in docs/PCB/reviews/",
+    "docs/latex/": "every LaTeX source (summary, reports, figures, parts.json) and the latexmkrc; latexmk <file>.tex here writes the PDF to the folder named by the file's '% pdf-dir:' comment (relative to docs/; none means docs/)",
     "other aspects": "firmware/, design/, mechanical/... at the top, as they come"
   },
   "rename": {
@@ -42,7 +41,7 @@
       "LIB_PATH",
       "KIT_VERSION"
     ],
-    "docs/project-summary.tex": [
+    "docs/latex/project-summary.tex": [
       "PROJECT_NAME",
       "PROJECT_CODE",
       "AUTHOR",
@@ -68,11 +67,10 @@
       "tools/pack-skills.sh",
       "tools/texmf",
       "skills",
-      "docs/latexmkrc",
-      "docs/PCB/reviews/latex/latexmkrc"
+      "docs/latex/latexmkrc"
     ],
     "copy_if_missing": [
-      "docs/project-summary.tex",
+      "docs/latex/project-summary.tex",
       "docs/PCB/reviews/.gitkeep"
     ]
   },

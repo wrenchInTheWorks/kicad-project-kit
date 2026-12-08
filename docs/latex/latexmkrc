@@ -1,0 +1,32 @@
+# Every LaTeX source in the project lives here, in docs/latex/. Build one
+# document at a time:   latexmk <file>.tex
+#
+# XeLaTeX, aux files in .build/, and the kit's copy of the pascoe class,
+# review layer and IBM Plex fonts (tools/texmf, found by looking up from
+# here), so documents compile the same on any machine with a TeX install.
+#
+# The PDF goes to the docs folder that the .tex names in a comment near its
+# top, relative to docs/:
+#     % pdf-dir: PCB/reviews
+# Without one, it goes to docs/ itself (the project summary does this).
+# latexmk reads this file before its own options, so @ARGV still names the
+# file being built.
+use Cwd 'getcwd';
+use File::Basename 'dirname';
+$pdf_mode = 5;
+$aux_dir = '.build';
+my $top = getcwd();
+$top = dirname($top) until -d "$top/tools/texmf" or $top eq dirname($top);
+$ENV{'TEXMFHOME'} = "$top/tools/texmf";
+
+my @tex = map { /\.tex$/ ? $_ : "$_.tex" } grep { !/^-/ && (-f $_ || -f "$_.tex") } @ARGV;
+warn "latexmkrc: build one file at a time, so each PDF lands in its own folder\n" if @tex > 1;
+my $pdf_dir = '';
+if (@tex and open(my $fh, '<', $tex[0])) {
+    while (my $line = <$fh>) {
+        if ($line =~ /^%\s*pdf-dir:\s*(\S+)/) { $pdf_dir = $1; last }
+        last if $. >= 30;
+    }
+    close $fh;
+}
+$out_dir = $pdf_dir ? "../$pdf_dir" : '..';

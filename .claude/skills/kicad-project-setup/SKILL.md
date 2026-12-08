@@ -9,16 +9,16 @@ Gets a KiCAD project to the state the `kicad-schematic-review` skill expects:
 - `CLAUDE.md` in the project root with the project's names, paths and field rules
 - the project library named after the project, and the JLCPCB importer pointed at it
 - the kit's field name templates and BOM columns in the `.kicad_pro`
-- the kit's repo layout: the KiCAD project in `PCB/`, documents in `docs/` (review PDFs in `docs/PCB/reviews/`, their sources in its `latex/`), a folder per other aspect as it comes
+- the kit's repo layout: the KiCAD project in `PCB/`, PDFs in `docs/` (in a folder per aspect), every LaTeX source in `docs/latex/`, a folder per other aspect as it comes
 - `tools/` (LaTeX class, fonts, skill scripts), `skills/` and `docs/` in place
-- `docs/project-summary.tex` written with the designer, and its PDF built
+- `docs/latex/project-summary.tex` written with the designer, and its PDF built (`docs/project-summary.pdf`)
 - a git repo with a first commit, and a private GitHub repo if the user wants one
 
 The project summary is the part that matters most. Every review checks the board against it, so a vague summary gives vague reviews. Spend the effort there.
 
 ## The kit
 - Repository: `https://github.com/wrenchInTheWorks/kicad-project-kit` (also in the kit's `kit.json` as `repo`). The repo layout, rename rules and the files adopt copies are in `kit.json`.
-- **Repo layout.** One repo per project, holding everything, with a folder per aspect at the top: `PCB/` for the KiCAD project (with its library tables, `libraries/`, `jlcpcb_importer.json` and exports), `docs/` for documents (the project summary at the top, a subfolder per aspect, review PDFs in `docs/PCB/reviews/` and their LaTeX sources, figures and `parts.json` in `docs/PCB/reviews/latex/`), and `firmware/`, `design/` and so on as the user makes them. KiCAD opens a project made from a template at the top of its folder, so the kit keeps its KiCAD files there and `new` moves them into `PCB/`.
+- **Repo layout.** One repo per project, holding everything, with a folder per aspect at the top: `PCB/` for the KiCAD project (with its library tables, `libraries/`, `jlcpcb_importer.json` and exports), `docs/` for documents (the PDFs, in a folder per aspect so they're quick to find: the summary at the top, reviews in `docs/PCB/reviews/`; every LaTeX source, figure and `parts.json` in `docs/latex/`, whose `latexmkrc` sends each PDF to the folder named by the source's `% pdf-dir:` comment), and `firmware/`, `design/` and so on as the user makes them. KiCAD opens a project made from a template at the top of its folder, so the kit keeps its KiCAD files there and `new` moves them into `PCB/`.
 - Script: `scripts/setup_project.py` in this skill's folder (or the project's copy at `skills/kicad-project-setup/scripts/`). Every command prints a plan and changes nothing without `--write`. `--help` lists the commands.
 
 ## Where commands run
@@ -38,7 +38,7 @@ Same split as the review skill:
 Run `setup_project.py inspect --root <project root>`. The project root is the folder that holds (or will hold) `CLAUDE.md`, `docs/` and `.git`; the KiCAD files can be in a subfolder of it. `mode` says which case applies:
 - **`new`**: KiCAD made this folder from the kit template (it has `kit.json`, the generic `libraries/project/`, and `{{...}}` placeholders). Go to Step 2a.
 - **`adopt`**: an existing KiCAD project without the kit. Go to Step 2b.
-- **`done`**: set up already. Ask what the user wants: rewrite or update the summary (Step 3), or update the kit's tools and skills (Step 2b, which updates kit-owned files and leaves the project's own alone). If `mode` also says it's on the old layout (KiCAD files at the top, reviews in `docs/reviews/`), do Step 2c with the tools update.
+- **`done`**: set up already. Ask what the user wants: rewrite or update the summary (Step 3), or update the kit's tools and skills (Step 2b, which updates kit-owned files and leaves the project's own alone). If `mode` also says it's on an old layout (KiCAD files at the top, or LaTeX sources outside `docs/latex/`), do Step 2c with the tools update.
 - **`ask`**: several `.kicad_pro` files. Ask which board this is for (`--kicad-dir`).
 
 Also note: lock files, the git state (`git` is null outside a repo), and whether `.claude/skills` exists.
@@ -84,17 +84,17 @@ In Claude Code, `git clone --depth 1` into a temporary folder.
 6. Prove the design didn't change: export both again, run `skills/kicad-schematic-review/scripts/netdiff.py` on the two netlists (the connections must be identical), and compare ERC violation counts by type (they must be unchanged). If anything differs, restore from git and report it.
 
 ## Step 2c: Move a project onto the repo layout
-For a kit project from v0.2 or earlier (KiCAD files at the top, reviews in `docs/reviews/`), or an adopted project whose KiCAD files sit at the top of the repo, when the user agrees:
+For a kit project from v0.3 or earlier (KiCAD files at the top, reviews in `docs/reviews/` or with sources in `docs/PCB/reviews/latex/`, the summary source in `docs/`), or an adopted project whose KiCAD files sit at the top of the repo, when the user agrees:
 1. KiCAD closed. Commit or set aside any unrelated work first, so the move is a commit of its own.
 2. On the Mac, export the netlist and the ERC report as in Step 2b, and for a board with a layout also `kicad-cli pcb drc --format json --severity-all --schematic-parity -o .review-work/relayout-before-drc.json <board>`.
-3. `setup_project.py relayout --root <root>`, read the plan, then run it with `--write`. It moves the KiCAD project into `PCB/` (KiCAD's lock files stop it), and splits `docs/reviews/` into the PDFs (`docs/PCB/reviews/`) and everything else (`docs/PCB/reviews/latex/`: sources, figures, `parts.json`). The `check` lines list what in CLAUDE.md and the README still names an old path.
-4. `adopt` with the kit (Step 2b) to bring in the `latexmkrc` for the new folders and the rest of the current kit files.
+3. `setup_project.py relayout --root <root>`, read the plan, then run it with `--write`. It moves the KiCAD project into `PCB/` (KiCAD's lock files stop it), every LaTeX source, figure and `parts.json` into `docs/latex/` (giving moved reviews a `% pdf-dir: PCB/reviews` line), and the review PDFs into `docs/PCB/reviews/`. Old `latexmkrc` files and `.build/` folders go. The `check` lines list what in CLAUDE.md and the README still names an old path.
+4. `adopt` with the kit (Step 2b) to bring in `docs/latex/latexmkrc` and the rest of the current kit files.
 5. Fix the lines `relayout` listed: in CLAUDE.md, the Paths and Report sections and the Layout section from the kit's template; in the README, its table. Comments inside released reports can stay as they are.
-6. Prove nothing broke: export again from `PCB/` and compare (`netdiff.py`, ERC counts, DRC counts and parity), and rebuild one review with `latexmk` inside `docs/PCB/reviews/latex/`: the PDF should land in `docs/PCB/reviews/`. A built PDF that differs only in its build date isn't a change worth committing; restore it.
+6. Prove nothing broke: export again from `PCB/` and compare (`netdiff.py`, ERC counts, DRC counts and parity), and rebuild one review and the summary with `latexmk` inside `docs/latex/`: the review's PDF should land in `docs/PCB/reviews/`, the summary's in `docs/`. A built PDF that differs only in its build date isn't a change worth committing; restore it.
 7. Commit on a yes (`Move to the kit's repo layout`), and tell the user to open the project from `PCB/` from now on.
 
 ## Step 3: The project summary
-Write `docs/project-summary.tex` with the designer. Its sections, and what a reviewer needs from each:
+Write `docs/latex/project-summary.tex` with the designer. Its sections, and what a reviewer needs from each:
 
 | Section | Needs |
 |---|---|
@@ -119,8 +119,8 @@ Offer "draft it with gaps marked" as a way out of any round. Mark anything unkno
 
 **Write it:**
 1. Put the text in a JSON file in `.review-work/`, keyed by placeholder (`ONE_PARAGRAPH_PURPOSE`, `PURPOSE`, `HOW_IT_WORKS`, `POWER`, `ENVIRONMENT`, `INTERFACES`, `ASSEMBLY`, `CONSTRAINTS`, `COMPROMISES`). Use plain text: blank lines between paragraphs, `- ` bullets, `**bold**`, `` `code` ``. The script escapes LaTeX, so write `R&D` and `5%` as they are.
-2. `setup_project.py summary --root <root> --values <file> --write`. It also fills the README's purpose line. To rewrite a summary that's already filled, or one in another format, pass `--template <kit>/docs/project-summary.tex` and carry the old content over.
-3. Build it on the Mac: `latexmk project-summary.tex` inside `docs/`. Render page 1 in the project shell (`pdftoppm -r 80 -png -f 1 -l 1`) and look at it before showing the user.
+2. `setup_project.py summary --root <root> --values <file> --write`. It also fills the README's purpose line. To rewrite a summary that's already filled, or one in another format, pass `--template <kit>/docs/latex/project-summary.tex` and carry the old content over.
+3. Build it on the Mac: `latexmk project-summary.tex` inside `docs/latex/`; the PDF lands in `docs/`. Render page 1 in the project shell (`pdftoppm -r 80 -png -f 1 -l 1`) and look at it before showing the user.
 4. Show the user the section text and say where the PDF is. Revise until they're happy. The `\docstatus` stays `draft` until they call it final.
 
 **Write for a reviewer**: specific numbers over adjectives ("5 V ±5% from a plug pack, 300 mA peak" beats "USB powered"), and the reasons behind decisions. If the summary says the board is automotive (or the user does), turn the Grade field on: `setup_project.py config --root <root> --grade on --write`.

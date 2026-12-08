@@ -11,17 +11,18 @@ Every command prints its plan and changes nothing unless --write is given.
       and the summary's title block, and replace the kit README with the project's.
   relayout --root DIR
       Move a project onto the kit's repo layout. A KiCAD project at the top goes into PCB/ (with its library
-      tables, libraries, importer settings, backups and exports named after it), and docs/reviews/ splits
-      into docs/PCB/reviews/ (the PDFs) and docs/PCB/reviews/latex/ (sources, figures, parts.json). Lists the
-      lines in CLAUDE.md and README.md that still name old paths. Run adopt afterwards for the kit's
-      latexmkrc in the new folders.
+      tables, libraries, importer settings, backups and exports named after it). Every LaTeX source (the
+      summary, review reports, their figures and parts.json) goes into docs/latex/; review PDFs go into
+      docs/PCB/reviews/, and moved reviews get a '% pdf-dir: PCB/reviews' line so they build back there.
+      Lists the lines in CLAUDE.md and README.md that still name old paths. Run adopt afterwards for the
+      kit's docs/latex/latexmkrc.
   adopt    --root DIR --kit KIT --name NAME --code CODE --author AUTHOR [--kicad-dir REL] [--lib LIB]
            [--replace-claude-md]
       Bring an existing KiCAD project onto the kit, or update an older kit project's tools: copy the kit's
       tools, skills and LaTeX settings from the kit checkout KIT, merge .gitignore and the .kicad_pro (field
       name templates, BOM columns), make a project library if there's none in the kit layout, write CLAUDE.md.
   summary  --root DIR --values FILE [--template FILE]
-      Fill docs/project-summary.tex from plain text: paragraphs, '- ' bullets, **bold**, `code`.
+      Fill docs/latex/project-summary.tex from plain text: paragraphs, '- ' bullets, **bold**, `code`.
       LaTeX special characters are escaped. Also fills the README's purpose line.
   config   --root DIR --grade on|off
       Turn the Grade field on or off in CLAUDE.md's rules block.
@@ -35,9 +36,14 @@ GENERIC_LIB = 'project'
 # The kit's repo layout: one repo per project, a folder per aspect at the top. KiCAD opens a project made
 # from a template at the top of its folder, so the template keeps its KiCAD files there and setup moves them.
 PCB_DIR = 'PCB'
-REVIEWS = 'docs/PCB/reviews'          # the review PDFs
-REVIEW_SRC = REVIEWS + '/latex'       # their LaTeX sources, figures and parts.json
-OLD_REVIEWS = 'docs/reviews'          # kit v0.2 and earlier
+LATEX = 'docs/latex'                  # every LaTeX source, with the latexmkrc that routes each PDF
+SUMMARY = LATEX + '/project-summary.tex'   # its PDF goes to docs/
+REVIEWS = 'docs/PCB/reviews'          # review PDFs; their sources say '% pdf-dir: PCB/reviews'
+REVIEW_PDF_DIR = 'PCB/reviews'        # the same, relative to docs/
+OLD_REVIEWS = 'docs/reviews'          # kit v0.2: reviews and their sources together
+OLD_REVIEW_SRC = REVIEWS + '/latex'   # kit v0.3: review sources beside their PDFs
+OLD_SUMMARY = 'docs/project-summary.tex'
+OLD_LATEXMKRC = ('docs/latexmkrc', OLD_REVIEWS + '/latexmkrc', OLD_REVIEW_SRC + '/latexmkrc')
 KICAD_SIDE = {'fp-lib-table', 'sym-lib-table', 'jlcpcb_importer.json', 'libraries', 'fp-info-cache', 'production'}
 KICAD_EXT = ('.kicad_pro', '.kicad_sch', '.kicad_pcb', '.kicad_prl', '.kicad_dru', '.kicad_wks')
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -190,32 +196,75 @@ def move_kicad(plan, root, stem):
         move(plan, root, f, os.path.join(PCB_DIR, f))
 
 
-def move_reviews(plan, root):
-    """docs/reviews/ -> PDFs in docs/PCB/reviews/, everything else (sources, figures, parts.json, the old
-    latexmkrc, the .build/ aux folder) in docs/PCB/reviews/latex/."""
-    old = os.path.join(root, OLD_REVIEWS)
-    if not os.path.isdir(old):
-        return
-    for f in sorted(os.listdir(old)):
-        if f == '.DS_Store':
-            continue
-        if f == '.gitkeep' and os.path.exists(os.path.join(root, REVIEWS, f)):
-            plan.add('remove', f'{OLD_REVIEWS}/.gitkeep ({REVIEWS}/ has one)')
-            if plan.write:
-                os.remove(os.path.join(old, f))
-            continue
-        dst = REVIEWS if f.lower().endswith('.pdf') or f == '.gitkeep' else REVIEW_SRC
-        move(plan, root, os.path.join(OLD_REVIEWS, f), os.path.join(dst, f))
-    plan.add('remove', f'{OLD_REVIEWS}/ (empty)')
+def remove(plan, root, rel, why):
+    plan.add('remove', f'{rel} ({why})')
     if plan.write:
-        if os.path.exists(os.path.join(old, '.DS_Store')):
-            os.remove(os.path.join(old, '.DS_Store'))
-        os.rmdir(old)
+        p = os.path.join(root, rel)
+        shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+
+
+def mark_pdf_dir(plan, root, rel, pdf_dir):
+    """Give a moved source a '% pdf-dir:' line, after its opening comments, so it builds back to its folder."""
+    plan.add('mark', f'{rel}: % pdf-dir: {pdf_dir}')
+    if not plan.write:
+        return
+    p = os.path.join(root, rel)
+    lines = read(p).split('\n')
+    if any(re.match(r'%\s*pdf-dir:', l) for l in lines[:30]):
+        return
+    i = 0
+    while i < len(lines) and lines[i].startswith('%'):
+        i += 1
+    lines.insert(i, f'% pdf-dir: {pdf_dir}')
+    open(p, 'w', encoding='utf-8').write('\n'.join(lines))
+
+
+def move_docs(plan, root):
+    """Older document layouts -> every LaTeX source in docs/latex/; review PDFs in docs/PCB/reviews/, the
+    summary's PDF in docs/. Old latexmkrc files and .build/ aux folders go: adopt brings the new latexmkrc,
+    and the next build makes .build/ again."""
+    if os.path.exists(os.path.join(root, OLD_SUMMARY)):
+        if os.path.exists(os.path.join(root, SUMMARY)):
+            raise SystemExit(f'both {OLD_SUMMARY} and {SUMMARY} exist; keep one')
+        move(plan, root, OLD_SUMMARY, SUMMARY)
+    for rel in OLD_LATEXMKRC[:1] + ('docs/.build',):
+        if os.path.exists(os.path.join(root, rel)):
+            remove(plan, root, rel, 'replaced by docs/latex/' if rel.endswith('latexmkrc') else 'aux files, rebuilt')
+    for src in (OLD_REVIEWS, OLD_REVIEW_SRC):
+        d = os.path.join(root, src)
+        if not os.path.isdir(d):
+            continue
+        for f in sorted(os.listdir(d)):
+            rel = os.path.join(src, f)
+            if f == '.DS_Store':
+                continue
+            if rel in OLD_LATEXMKRC or f == '.build':
+                remove(plan, root, rel, 'replaced by docs/latex/' if f == 'latexmkrc' else 'aux files, rebuilt')
+            elif f == '.gitkeep':
+                if os.path.exists(os.path.join(root, REVIEWS, f)) or src == OLD_REVIEW_SRC:
+                    remove(plan, root, rel, 'not needed')
+                else:
+                    move(plan, root, rel, os.path.join(REVIEWS, f))
+            elif f.lower().endswith('.pdf'):
+                if src != REVIEWS:
+                    move(plan, root, rel, os.path.join(REVIEWS, f))
+            else:
+                move(plan, root, rel, os.path.join(LATEX, f))
+                if f.endswith('.tex'):
+                    mark_pdf_dir(plan, root, os.path.join(LATEX if plan.write else src, f), REVIEW_PDF_DIR)
+        plan.add('remove', f'{src}/ (empty)')
+        if plan.write:
+            if os.path.exists(os.path.join(d, '.DS_Store')):
+                os.remove(os.path.join(d, '.DS_Store'))
+            os.rmdir(d)
 
 
 def stale_paths(plan, root, stem):
     """Lines in CLAUDE.md and README.md that still name a path from before the move."""
-    pats = [(re.compile(r'(?<![\w/-])docs/reviews\b'), f'{REVIEWS}/, sources in {REVIEW_SRC}/'),
+    pats = [(re.compile(r'(?<![\w/-])docs/PCB/reviews/latex\b'), f'{LATEX}/'),
+            (re.compile(r'(?<![\w/-])docs/reviews\b'), f'{REVIEWS}/ for PDFs, {LATEX}/ for sources'),
+            (re.compile(r'(?<![\w/-])docs/project-summary\.tex'), SUMMARY),
+            (re.compile(r'inside `docs/`'), f'{LATEX}/'),
             (re.compile(r'(?<![\w/-])' + re.escape(stem) + r'\.kicad_(pro|sch|pcb)'), f'{PCB_DIR}/{stem}.kicad_*'),
             (re.compile(r'(?<![\w/{}$-])libraries/[\w.-]+/'), f'{PCB_DIR}/libraries/'),
             (re.compile(r'(?<![\w/-])jlcpcb_importer\.json'), f'{PCB_DIR}/jlcpcb_importer.json')]
@@ -279,20 +328,20 @@ def cmd_inspect(a):
             'jlcpcb_importer_lib_prefix': load_json(imp).get('general', {}).get('lib_prefix') if os.path.exists(imp) else None,
         })
     left = {}
-    for f in ['CLAUDE.md', 'README.md', 'docs/project-summary.tex']:
+    for f in ['CLAUDE.md', 'README.md', SUMMARY]:
         p = os.path.join(root, f)
         if os.path.exists(p):
             left[f] = sorted(set(PH.findall(read(p))))
     info['files'] = {f: os.path.exists(os.path.join(root, f)) for f in
-                     ['CLAUDE.md', 'README.md', 'docs/project-summary.tex', '.gitignore', 'kit.json',
+                     ['CLAUDE.md', 'README.md', SUMMARY, '.gitignore', 'kit.json',
                       'tools/texmf', 'skills/kicad-schematic-review', 'skills/kicad-project-setup', '.claude/skills']}
     info['placeholders_left'] = left
-    old_layout = (len(pros) == 1 and os.path.dirname(pros[0]) == '') or os.path.isdir(os.path.join(root, OLD_REVIEWS))
-    info['layout'] = {'kicad_dir_is_pcb': info.get('kicad_dir') == PCB_DIR,
-                      'old_reviews_folder': os.path.isdir(os.path.join(root, OLD_REVIEWS))}
+    old_docs = [x for x in (OLD_REVIEWS, OLD_REVIEW_SRC, OLD_SUMMARY, OLD_LATEXMKRC[0]) if os.path.exists(os.path.join(root, x))]
+    old_layout = (len(pros) == 1 and os.path.dirname(pros[0]) == '') or bool(old_docs)
+    info['layout'] = {'kicad_dir_is_pcb': info.get('kicad_dir') == PCB_DIR, 'old_docs_paths': old_docs}
     rp = os.path.join(root, 'README.md')
     info['readme_is_kit_readme'] = os.path.exists(rp) and read(rp).startswith('# kicad-project-kit')
-    sp = os.path.join(root, 'docs', 'project-summary.tex')
+    sp = os.path.join(root, SUMMARY)
     info['summary_uses_kit_class'] = os.path.exists(sp) and '\\documentclass{pascoe}' in read(sp)
     g = git(root, 'rev-parse', '--show-toplevel')
     info['git'] = None
@@ -316,7 +365,7 @@ def cmd_inspect(a):
     elif info['kit_version']:
         mode = 'done: set up already (offer to rewrite the summary, or update the kit tools with adopt)'
         if old_layout:
-            mode += '; on the old layout: relayout moves it to PCB/ and docs/PCB/reviews/'
+            mode += '; on an old layout: relayout moves the KiCAD project to PCB/ and the LaTeX sources to docs/latex/'
     else:
         mode = 'adopt'
     info['mode'] = mode
@@ -325,7 +374,7 @@ def cmd_inspect(a):
 
 # ------------------------------------------------------------------ shared steps
 def fill_summary_title(plan, root, values):
-    p = os.path.join(root, 'docs', 'project-summary.tex')
+    p = os.path.join(root, SUMMARY)
     if os.path.exists(p) and PH.search(read(p)):
         write_text(plan, p, fill(read(p), {k: tex_escape(values[k]) for k in TITLE_KEYS}), 'fill')
 
@@ -408,6 +457,12 @@ def cmd_new(a):
             plan.add('create', f'{PCB_DIR}/{keep}/.gitkeep')
             if a.write:
                 open(os.path.join(k, '.gitkeep'), 'w').close()
+    rv = os.path.join(root, REVIEWS)
+    if not os.path.exists(os.path.join(rv, '.gitkeep')) and (not os.path.isdir(rv) or not os.listdir(rv)):
+        plan.add('create', f'{REVIEWS}/.gitkeep')
+        if a.write:
+            os.makedirs(rv, exist_ok=True)
+            open(os.path.join(rv, '.gitkeep'), 'w').close()
     # 2. KiCAD copies a template without editing it, so the .kicad_pro still names the template's files
     p = os.path.join(kdir, stem + '.kicad_pro')
     d = load_json(p)
@@ -452,10 +507,10 @@ def cmd_relayout(a):
         plan.add('ok', f'the KiCAD project is in {PCB_DIR}/ already')
     elif pros:
         plan.add('note', f'KiCAD projects in their own folders stay where they are: {pros}')
-    move_reviews(plan, root)
+    move_docs(plan, root)
     if stem:
         stale_paths(plan, root, stem)
-    plan.add('next', 'adopt --kit <kit> for the kit files in the new folders (latexmkrc); then fix the lines marked check')
+    plan.add('next', 'adopt --kit <kit> for the kit files (docs/latex/latexmkrc); then fix the lines marked check')
     plan.show()
 
 
@@ -567,7 +622,7 @@ def cmd_summary(a):
     root = os.path.abspath(a.root)
     plan = Plan(a.write)
     vals = load_json(a.values)
-    p = os.path.join(root, 'docs', 'project-summary.tex')
+    p = os.path.join(root, SUMMARY)
     t = read(a.template) if a.template else read(p)
     t = PH.sub(lambda m: (tex_escape(vals[m.group(1)]) if m.group(1) in TITLE_KEYS else text_to_tex(vals[m.group(1)]))
                if m.group(1) in vals else m.group(0), t)
@@ -626,15 +681,16 @@ def cmd_kit_lint(a):
     icon = os.path.join(kit, 'meta', 'icon.png')
     if not os.path.exists(icon) or png_size(icon) != (64, 64):
         bad.append('meta/icon.png missing or not 64x64')
-    for f in ('CLAUDE.md', 'docs/project-summary.tex'):
+    for f in ('CLAUDE.md', SUMMARY):
         if not PH.search(read(os.path.join(kit, f))):
             bad.append(f'{f} has no {{{{...}}}} placeholders left: was the kit itself filled in?')
     if not os.path.isdir(os.path.join(kit, 'libraries', GENERIC_LIB)):
         bad.append(f'libraries/{GENERIC_LIB}/ is missing')
-    if not os.path.exists(os.path.join(kit, REVIEW_SRC, 'latexmkrc')):
-        bad.append(f'{REVIEW_SRC}/latexmkrc is missing')
-    if os.path.isdir(os.path.join(kit, OLD_REVIEWS)):
-        bad.append(f'{OLD_REVIEWS}/ is the old reviews folder; reviews live in {REVIEWS}/')
+    if not os.path.exists(os.path.join(kit, LATEX, 'latexmkrc')):
+        bad.append(f'{LATEX}/latexmkrc is missing')
+    for x in (OLD_REVIEWS, OLD_REVIEW_SRC, OLD_SUMMARY, OLD_LATEXMKRC[0]):
+        if os.path.exists(os.path.join(kit, x)):
+            bad.append(f'{x} is from an old layout: LaTeX sources live in {LATEX}/, review PDFs in {REVIEWS}/')
     for s in sorted(os.listdir(os.path.join(kit, 'skills'))):
         sd = os.path.join(kit, 'skills', s)
         if not os.path.isdir(sd):
